@@ -1,0 +1,61 @@
+# Local WordPress for manual testing. Not for production.
+#
+#   docker compose up -d          # start WordPress + MariaDB
+#   ./scripts/setup-wordpress.sh  # install site, seed content, create app password
+
+x-wp-db-env: &wp-db-env
+  WORDPRESS_DB_HOST: db:3306
+  WORDPRESS_DB_NAME: wordpress
+  WORDPRESS_DB_USER: wordpress
+  WORDPRESS_DB_PASSWORD: wordpress
+  # Application Passwords need HTTPS unless the environment type is "local".
+  WORDPRESS_CONFIG_EXTRA: |
+    define( 'WP_ENVIRONMENT_TYPE', 'local' );
+
+services:
+  db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: wordpress
+      MARIADB_ROOT_PASSWORD: root
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  wordpress:
+    image: wordpress:php8.3-apache
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    environment:
+      <<: *wp-db-env
+    volumes:
+      - wp_data:/var/www/html
+
+  # One-off WP-CLI runner; used by scripts/setup-wordpress.sh via `docker compose run`.
+  wpcli:
+    image: wordpress:cli-php8.3
+    profiles: ["tools"]
+    user: "33:33" # match www-data in the wordpress (Debian) image
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *wp-db-env
+      WP_CLI_CACHE_DIR: /tmp/wp-cli-cache
+    volumes:
+      - wp_data:/var/www/html
+
+volumes:
+  db_data:
+  wp_data:

@@ -35,6 +35,23 @@ Create an Application Password in wp-admin under **Users → Profile → Applica
 }
 ```
 
+## Local WordPress
+
+A Docker setup in `docker-compose.yml` gives you a throwaway WordPress site for manual testing at <http://localhost:8080>.
+
+```bash
+make wp-up        # docker compose up -d + ./scripts/setup-wordpress.sh
+```
+
+The setup script installs the site, adds sample posts, pages, categories and tags, creates an Application Password for `admin`, and writes `WP_URL`, `WP_USERNAME` and `WP_APP_PASSWORD` to `.env`. It is safe to re-run; each run replaces the Application Password.
+
+- wp-admin: <http://localhost:8080/wp-admin> (user `admin`, password `admin`)
+- REST API: <http://localhost:8080/wp-json/>
+- `make wp-shell` opens a shell in the WordPress container; run WP-CLI with `docker compose run --rm wpcli wp <command>`
+- `make wp-down` stops it and keeps data; `make wp-reset` deletes all data
+
+The site sets `WP_ENVIRONMENT_TYPE=local`, which lets Application Passwords work over plain http. Never use this setup in production.
+
 ## Development
 
 Requires [uv](https://docs.astral.sh/uv/).
