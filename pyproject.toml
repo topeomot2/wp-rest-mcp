@@ -1,0 +1,60 @@
+[project]
+name = "wp-rest-mcp"
+version = "0.1.0"
+description = "A local MCP server for the WordPress REST API"
+readme = "README.md"
+authors = [
+    { name = "Temitope Omotunde", email = "topeomot@gmail.com" }
+]
+requires-python = ">=3.11"
+license = "MIT"
+keywords = ["mcp", "wordpress", "wordpress-rest-api", "model-context-protocol"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+dependencies = [
+    "httpx>=0.29.0",
+    "mcp[cli]>=2.3.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+]
+
+[project.scripts]
+wp-rest-mcp = "wp_rest_mcp.server:main"
+
+[build-system]
+requires = ["uv_build>=0.12.7,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "respx>=0.23.1",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "ASYNC", "PT"]
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.11"
+typeCheckingMode = "strict"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

@@ -1,0 +1,35 @@
+import pytest
+from mcp import Client
+from pydantic import ValidationError
+
+from wp_rest_mcp.server import SERVER_NAME, create_server
+from wp_rest_mcp.settings import Settings
+
+
+async def test_server_starts_with_no_tools() -> None:
+    server = create_server()
+    async with Client(server) as client:
+        result = await client.list_tools()
+    assert result.tools == []
+
+
+def test_server_name() -> None:
+    assert create_server().name == SERVER_NAME
+
+
+def test_settings_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("WP_URL", "https://example.com")
+    monkeypatch.setenv("WP_USERNAME", "admin")
+    monkeypatch.setenv("WP_APP_PASSWORD", "abcd efgh ijkl mnop")
+    settings = Settings(_env_file=None)  # pyright: ignore[reportCallIssue]
+    assert str(settings.url) == "https://example.com/"
+    assert settings.username == "admin"
+    assert settings.app_password.get_secret_value() == "abcd efgh ijkl mnop"
+    assert "abcd" not in repr(settings)
+
+
+def test_settings_missing_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for var in ("WP_URL", "WP_USERNAME", "WP_APP_PASSWORD"):
+        monkeypatch.delenv(var, raising=False)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)  # pyright: ignore[reportCallIssue]
