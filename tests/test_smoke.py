@@ -6,11 +6,15 @@ from wp_rest_mcp.server import SERVER_NAME, create_server
 from wp_rest_mcp.settings import Settings
 
 
-async def test_server_starts_with_no_tools() -> None:
-    server = create_server()
-    async with Client(server) as client:
+async def test_server_lists_post_tools(settings: Settings) -> None:
+    async with Client(create_server(settings)) as client:
         result = await client.list_tools()
-    assert result.tools == []
+    assert sorted(tool.name for tool in result.tools) == [
+        "delete_post",
+        "get_post",
+        "list_posts",
+        "save_post",
+    ]
 
 
 def test_server_name() -> None:

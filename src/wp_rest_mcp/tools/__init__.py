@@ -1,0 +1,11 @@
+"""Tool registration. Each resource module exposes ``register(server)``."""
+
+from mcp.server import MCPServer
+
+from wp_rest_mcp.context import AppContext
+from wp_rest_mcp.tools import posts
+
+
+def register_all(server: MCPServer[AppContext]) -> None:
+    """Register every resource's tools on the server."""
+    posts.register(server)

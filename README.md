@@ -2,7 +2,7 @@
 
 A local [Model Context Protocol](https://modelcontextprotocol.io) server for the WordPress REST API.
 
-> Status: early scaffold. The server starts but exposes no tools yet.
+> Status: early. Posts are supported; pages, media, categories, tags, search and `users/me` are next.
 
 ## Configuration
 
@@ -16,6 +16,17 @@ Set these environment variables (or put them in a `.env` file in the working dir
 | `WP_TIMEOUT`      | Optional HTTP timeout in seconds (default `30`)                 |
 
 Create an Application Password in wp-admin under **Users → Profile → Application Passwords**.
+
+## Tools
+
+| Tool          | What it does |
+| ------------- | ------------ |
+| `list_posts`  | List posts with search and filters (status, categories, tags, author, date range), sorting and pagination (`page`, `per_page` up to 100). Returns compact summaries plus `total` and `total_pages`. |
+| `get_post`    | Get one post by id. `content_format="text"` (default) returns plain text; `"raw"` returns the stored block markup for editing. |
+| `save_post`   | Create a post, or update one when `id` is given. Only the fields you pass are sent. |
+| `delete_post` | Move a post to the trash. Pass `force=true` to delete it permanently. |
+
+Errors come back as short messages, e.g. "Authentication failed: check WP_USERNAME and WP_APP_PASSWORD."
 
 ## Usage with an MCP client
 
