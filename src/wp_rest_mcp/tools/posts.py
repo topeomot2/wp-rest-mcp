@@ -9,11 +9,10 @@ from mcp_types import ToolAnnotations
 from pydantic import Field
 
 from wp_rest_mcp.context import AppContext, get_client
-from wp_rest_mcp.models.common import Paginated
+from wp_rest_mcp.models.common import ContentFormat, Paginated
 from wp_rest_mcp.models.posts import (
     DETAIL_FIELDS,
     SUMMARY_FIELDS,
-    ContentFormat,
     DeletedPost,
     Post,
     PostSummary,

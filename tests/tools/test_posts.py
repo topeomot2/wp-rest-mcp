@@ -32,7 +32,7 @@ async def test_post_tools_are_registered_with_expected_params(server: Server) ->
     async with Client(server) as mcp_client:
         tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
 
-        assert set(tools) == {"list_posts", "get_post", "save_post", "delete_post"}
+        assert {"list_posts", "get_post", "save_post", "delete_post"} <= set(tools)
         assert set(tools["list_posts"].input_schema["properties"]) == {
             "search",
             "status",

@@ -25,3 +25,28 @@ def wp_post(**overrides: Any) -> dict[str, Any]:
     }
     post.update(overrides)
     return post
+
+
+def wp_page(**overrides: Any) -> dict[str, Any]:
+    """A page as GET /wp/v2/pages/{id} returns it (view context)."""
+    page: dict[str, Any] = {
+        "id": 12,
+        "date": "2026-11-20T08:00:00",
+        "modified": "2026-12-02T11:30:00",
+        "slug": "team",
+        "status": "publish",
+        "link": "https://wp.test/about/team/",
+        "title": {"rendered": "Our &amp; Team"},
+        "content": {
+            "rendered": "<h2>People</h2>\n<p>Meet <em>everyone</em>.</p>\n",
+            "protected": False,
+        },
+        "excerpt": {"rendered": "<p>Who we are &amp; what we do</p>\n", "protected": False},
+        "author": 1,
+        "featured_media": 0,
+        "parent": 10,
+        "menu_order": 2,
+        "template": "",
+    }
+    page.update(overrides)
+    return page
