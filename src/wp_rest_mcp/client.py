@@ -7,7 +7,12 @@ from typing import Any, Self
 
 import httpx
 
-from wp_rest_mcp.errors import error_for_response, error_for_transport
+from wp_rest_mcp.errors import (
+    error_for_non_json,
+    error_for_redirect,
+    error_for_response,
+    error_for_transport,
+)
 from wp_rest_mcp.settings import Settings
 
 ParamValue = str | int | bool | Sequence[int] | None
@@ -89,14 +94,31 @@ class WordPressClient:
             raise error_for_transport(exc, timeout) from None
         if response.is_error:
             raise error_for_response(response)
+        if 300 <= response.status_code < 400:
+            raise error_for_redirect(response)
         return response
 
+    async def _request_json(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: Params | None = None,
+        json: Mapping[str, Any] | None = None,
+    ) -> tuple[Any, httpx.Response]:
+        response = await self._request(method, path, params=params, json=json)
+        try:
+            return response.json(), response
+        except ValueError:
+            raise error_for_non_json() from None
+
     async def get(self, path: str, params: Params | None = None) -> Any:
-        return (await self._request("GET", path, params=params)).json()
+        data, _ = await self._request_json("GET", path, params=params)
+        return data
 
     async def get_page(self, path: str, params: Params | None = None) -> Page:
-        response = await self._request("GET", path, params=params)
-        items: list[dict[str, Any]] = response.json()
+        items: list[dict[str, Any]]
+        items, response = await self._request_json("GET", path, params=params)
         return Page(
             items=items,
             total=int(response.headers.get("X-WP-Total", len(items))),
@@ -104,7 +126,9 @@ class WordPressClient:
         )
 
     async def post(self, path: str, json: Mapping[str, Any]) -> Any:
-        return (await self._request("POST", path, json=json)).json()
+        data, _ = await self._request_json("POST", path, json=json)
+        return data
 
     async def delete(self, path: str, params: Params | None = None) -> Any:
-        return (await self._request("DELETE", path, params=params)).json()
+        data, _ = await self._request_json("DELETE", path, params=params)
+        return data

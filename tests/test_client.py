@@ -5,7 +5,7 @@ import pytest
 import respx
 from mcp.server.mcpserver.exceptions import ToolError
 
-from tests.conftest import API_URL, APP_PASSWORD
+from tests.conftest import API_URL, APP_PASSWORD, SITE_URL
 from wp_rest_mcp.client import WordPressClient
 from wp_rest_mcp.settings import Settings
 
@@ -178,6 +178,56 @@ async def test_timeout_error(wp_client: WordPressClient) -> None:
         await wp_client.get("/posts")
 
     assert str(exc_info.value) == "Your WordPress site timed out after 7.5s: try again later."
+
+
+async def _call(wp_client: WordPressClient, method: str) -> object:
+    if method == "post":
+        return await wp_client.post("/posts", json={"title": "x"})
+    return await getattr(wp_client, method)("/posts")
+
+
+REDIRECT_TARGET = "https://elsewhere.test/wp-json/wp/v2/posts"
+REDIRECT_MESSAGE = (
+    "WordPress redirected the request (HTTP 301): set WP_URL to the site's exact "
+    "address (check https vs http and www)."
+)
+
+
+@pytest.mark.parametrize("method", ["get", "get_page", "post", "delete"])
+@respx.mock
+async def test_redirect_is_reported_without_urls(wp_client: WordPressClient, method: str) -> None:
+    respx.route(url=f"{API_URL}/posts").respond(
+        301, headers={"Location": REDIRECT_TARGET}, text="<html>Moved</html>"
+    )
+
+    with pytest.raises(ToolError) as exc_info:
+        await _call(wp_client, method)
+
+    message = str(exc_info.value)
+    assert message == REDIRECT_MESSAGE
+    assert "elsewhere.test" not in message
+    assert SITE_URL not in message
+
+
+NON_JSON_MESSAGE = (
+    "WordPress returned a non-JSON response: check WP_URL points to the site and that "
+    "no security plugin or maintenance page is blocking the REST API."
+)
+
+
+@pytest.mark.parametrize("method", ["get", "get_page", "post", "delete"])
+@respx.mock
+async def test_non_json_success_is_reported_without_urls(
+    wp_client: WordPressClient, method: str
+) -> None:
+    respx.route(url=f"{API_URL}/posts").respond(200, text="<html>Maintenance</html>")
+
+    with pytest.raises(ToolError) as exc_info:
+        await _call(wp_client, method)
+
+    message = str(exc_info.value)
+    assert message == NON_JSON_MESSAGE
+    assert SITE_URL not in message
 
 
 @respx.mock

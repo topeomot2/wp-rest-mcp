@@ -54,3 +54,19 @@ def error_for_transport(exc: httpx.TransportError, timeout: float) -> ToolError:
     if isinstance(exc, httpx.TimeoutException):
         return ToolError(f"Your WordPress site timed out after {timeout:g}s: try again later.")
     return ToolError("Could not reach your WordPress site: check WP_URL and that the site is up.")
+
+
+def error_for_redirect(response: httpx.Response) -> ToolError:
+    """Build the ToolError for a 3xx response. Never include the URLs involved."""
+    return ToolError(
+        f"WordPress redirected the request (HTTP {response.status_code}): set WP_URL to the "
+        "site's exact address (check https vs http and www)."
+    )
+
+
+def error_for_non_json() -> ToolError:
+    """Build the ToolError for a success response whose body is not JSON."""
+    return ToolError(
+        "WordPress returned a non-JSON response: check WP_URL points to the site and that "
+        "no security plugin or maintenance page is blocking the REST API."
+    )
