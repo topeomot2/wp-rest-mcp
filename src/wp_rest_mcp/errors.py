@@ -49,10 +49,8 @@ def error_for_response(response: httpx.Response) -> ToolError:
     return ToolError(f"WordPress returned HTTP {status}: {message}")
 
 
-def error_for_transport(exc: httpx.TransportError, site_url: str, timeout: float) -> ToolError:
+def error_for_transport(exc: httpx.TransportError, timeout: float) -> ToolError:
     """Build the ToolError for a connection failure or timeout."""
     if isinstance(exc, httpx.TimeoutException):
-        return ToolError(f"WordPress at {site_url} timed out after {timeout:g}s: try again later.")
-    return ToolError(
-        f"Could not reach WordPress at {site_url}: check WP_URL and that the site is up."
-    )
+        return ToolError(f"Your WordPress site timed out after {timeout:g}s: try again later.")
+    return ToolError("Could not reach your WordPress site: check WP_URL and that the site is up.")

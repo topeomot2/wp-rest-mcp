@@ -44,9 +44,8 @@ class WordPressClient:
     raised as ``ToolError`` with a short message the model can act on.
     """
 
-    def __init__(self, http: httpx.AsyncClient, site_url: str) -> None:
+    def __init__(self, http: httpx.AsyncClient) -> None:
         self.http = http
-        self._site_url = site_url
 
     @classmethod
     def from_settings(cls, settings: Settings) -> Self:
@@ -57,7 +56,7 @@ class WordPressClient:
             timeout=settings.timeout,
             headers={"Accept": "application/json"},
         )
-        return cls(http, site_url)
+        return cls(http)
 
     async def __aenter__(self) -> Self:
         return self
@@ -87,7 +86,7 @@ class WordPressClient:
             )
         except httpx.TransportError as exc:
             timeout = self.http.timeout.read or 0.0
-            raise error_for_transport(exc, self._site_url, timeout) from None
+            raise error_for_transport(exc, timeout) from None
         if response.is_error:
             raise error_for_response(response)
         return response

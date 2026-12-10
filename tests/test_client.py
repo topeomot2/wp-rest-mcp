@@ -5,7 +5,7 @@ import pytest
 import respx
 from mcp.server.mcpserver.exceptions import ToolError
 
-from tests.conftest import API_URL, APP_PASSWORD, SITE_URL
+from tests.conftest import API_URL, APP_PASSWORD
 from wp_rest_mcp.client import WordPressClient
 from wp_rest_mcp.settings import Settings
 
@@ -166,7 +166,7 @@ async def test_connection_error(wp_client: WordPressClient) -> None:
         await wp_client.get("/posts")
 
     assert str(exc_info.value) == (
-        f"Could not reach WordPress at {SITE_URL}/: check WP_URL and that the site is up."
+        "Could not reach your WordPress site: check WP_URL and that the site is up."
     )
 
 
@@ -177,7 +177,7 @@ async def test_timeout_error(wp_client: WordPressClient) -> None:
     with pytest.raises(ToolError) as exc_info:
         await wp_client.get("/posts")
 
-    assert "timed out" in str(exc_info.value)
+    assert str(exc_info.value) == "Your WordPress site timed out after 7.5s: try again later."
 
 
 @respx.mock

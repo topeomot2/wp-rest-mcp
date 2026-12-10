@@ -407,4 +407,6 @@ async def test_tools_report_connection_failure(server: Server) -> None:
 
         result = await mcp_client.call_tool("list_posts", {})
 
-        assert "Could not reach WordPress at https://wp.test/" in _error_text(result)
+        assert _error_text(result).endswith(
+            "Could not reach your WordPress site: check WP_URL and that the site is up."
+        )
