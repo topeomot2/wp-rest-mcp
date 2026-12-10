@@ -19,17 +19,29 @@ Guidance for AI coding agents (and humans) working in this repo.
 
 ```
 src/wp_rest_mcp/
-  server.py        # create_server() builds the MCPServer; main() is the console script (stdio)
+  server.py        # wiring only: create_server(settings=None) builds the MCPServer; main() runs stdio
   settings.py      # Settings (WP_* env vars / .env); get_settings() is cached
+  context.py       # AppContext + lifespan: one shared WordPressClient per server; get_client(ctx)
+  client.py        # WordPressClient: base URL, Basic auth, timeout, get/get_page/post/delete
+  errors.py        # maps HTTP status / WP error bodies / connection errors to ToolError
+  text.py          # html_to_text() for rendered titles, excerpts and content
+  models/          # one module per resource: compact pydantic results + from-WP converters
+    common.py      # Paginated[T]
+    posts.py
+  tools/           # one module per resource, each with register(server)
+    __init__.py    # register_all(server) calls every resource's register()
+    posts.py       # list_posts, get_post, save_post, delete_post
   __main__.py      # python -m wp_rest_mcp
   py.typed
-tests/             # pytest; test_smoke.py covers server startup and settings
+tests/             # mirrors src/: test_client.py, test_text.py, tools/test_posts.py, ...
+  conftest.py      # settings and server fixtures (open with `async with Client(server)` in the test)
+  payloads.py      # realistic WordPress JSON builders, e.g. wp_post(**overrides)
 scripts/setup-wordpress.sh   # installs + seeds the local Docker site, writes .env
 docker-compose.yml # local WordPress + MariaDB + wpcli (profile "tools")
 Makefile           # make wp-* targets
 ```
 
-Planned, not yet present: an HTTP client module (e.g. `client.py`) wrapping httpx, and a `tools/` package with one module per resource group (`posts.py`, `media.py`, ...), each registering its tools on the server from `create_server()`.
+Adding a resource (e.g. pages): add `models/pages.py` and `tools/pages.py` with `register(server)`, call it from `tools/register_all()`, and add `tests/tools/test_pages.py`. Tools never use `httpx` directly; they call `get_client(ctx)` and convert results with the model helpers.
 
 ## Commands
 
@@ -74,6 +86,7 @@ make wp-reset   # stop and delete all data (volumes)
 
 - Group related actions into a few tools rather than one tool per endpoint, e.g. a posts tool with an `action` of `list | get | create | update | delete`, or a small set like `list_posts` / `get_post` / `save_post` / `delete_post`. Keep the total tool count low.
 - Names are `snake_case` and descriptive. Descriptions say what the tool does, the important parameters, and what it returns, written for an LLM reader.
+- Annotate every tool with `ToolAnnotations`. Read-only tools set `read_only_hint=True`. Tools that write must set `destructive_hint` explicitly: `True` if they can overwrite, replace or remove existing data (updates and deletes count, even when they only trash an item), and `False` only for purely additive writes. Set `idempotent_hint=False` when repeating a call has extra effects (e.g. creates a second item). `tests/tools/test_annotations.py` fails for any tool that leaves this out, and each resource's tests check its expected hints. There must be a test for every destructive tool that validates that `destructive_hint` is `True`.
 - Deletes move items to the trash by default. Permanent deletion only when `force=True` is passed explicitly, and say so in the description.
 - List tools paginate: accept `page` and `per_page` (default 10, max 100), and return the total counts from `X-WP-Total` / `X-WP-TotalPages`.
 - Return compact results: pick the useful fields (use `_fields` where possible), not the raw WordPress payload. Return rendered titles and excerpts as plain text.
@@ -90,7 +103,7 @@ make wp-reset   # stop and delete all data (volumes)
 ## Testing
 
 - New features and bug fixes follow the TDD skill in `.claude/skills/test-driven-development/`: write the test first, watch it fail, then implement. Mocking WordPress HTTP with respx counts as the "unavoidable" mock that skill allows, because the site is external.
-- Unit tests mock HTTP with `respx`, and must never hit a real site. Test the server in-process with `mcp.Client(create_server())`, and build `Settings` explicitly in tests (`Settings(_env_file=None)` plus `monkeypatch.setenv`) so a developer's `.env` doesn't leak in.
+- Unit tests mock HTTP with `respx`, and must never hit a real site. Test the server in-process with `mcp.Client(create_server(settings))` opened inside the test (not in an async fixture: the client's task group must enter and exit in the same task), and build `Settings` explicitly in tests (`Settings(_env_file=None)` plus `monkeypatch.setenv`) so a developer's `.env` doesn't leak in.
 - Every new tool needs tests for: tool registration and schema (listed with the expected name and params), the success path (correct method, URL, params and body sent, and the compact result shape), pagination for list tools, `force` behaviour for deletes, and error mapping (at least 401 and 404).
 - Use the Docker site for manual and end-to-end checks (`make wp-up`, then point an MCP client or `uv run wp-rest-mcp` at the `.env`). Any automated e2e tests must be opt-in (e.g. a marker that is skipped by default).
 
