@@ -17,5 +17,7 @@ repos:
         name: pyright
         entry: uv run pyright
         language: system
-        types: [python]
+        # Whole-project check: run on every commit, so config-only changes, dependency
+        # bumps and deleted modules are still type-checked.
+        always_run: true
         pass_filenames: false
