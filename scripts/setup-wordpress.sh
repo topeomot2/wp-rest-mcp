@@ -54,6 +54,18 @@ if [ "$(wp option get wp_rest_mcp_seeded 2>/dev/null || true)" != "1" ]; then
   wp option add wp_rest_mcp_seeded 1 >/dev/null
 fi
 
+# Content added after the first seed. Each step checks for its own content, so it also
+# reaches sites seeded by an older version of this script.
+if [ -z "$(wp post list --post_type=page --name=team --post_status=any --field=ID)" ]; then
+  about_id=$(wp post list --post_type=page --name=about --post_status=any --field=ID \
+    --posts_per_page=1 | tr -d '[:space:]')
+  if [ -n "$about_id" ]; then
+    echo "Seeding child page..."
+    wp post create --post_type=page --post_status=publish --post_title="Team" \
+      --post_content="A child page of About." --post_parent="$about_id" --menu_order=1 >/dev/null
+  fi
+fi
+
 # Replace any earlier password with the same name, so re-runs give one fresh password.
 for uuid in $(wp user application-password list "$ADMIN_USER" --name="$APP_PASSWORD_NAME" --field=uuid); do
   wp user application-password delete "$ADMIN_USER" "$uuid" >/dev/null

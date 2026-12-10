@@ -26,23 +26,25 @@ src/wp_rest_mcp/
   errors.py        # maps HTTP status / WP error bodies / connection errors to ToolError
   text.py          # html_to_text() for rendered titles, excerpts and content
   models/          # one module per resource: compact pydantic results + from-WP converters
-    common.py      # Paginated[T]
+    common.py      # Paginated[T] + shared converters (rendered_text, content_text, deleted_fields)
     posts.py
+    pages.py
   tools/           # one module per resource, each with register(server)
     __init__.py    # register_all(server) calls every resource's register()
     posts.py       # list_posts, get_post, save_post, delete_post
+    pages.py       # list_pages, get_page, save_page, delete_page
   __main__.py      # python -m wp_rest_mcp
   py.typed
-tests/             # mirrors src/: test_client.py, test_text.py, tools/test_posts.py, ...
+tests/             # mirrors src/: test_client.py, test_text.py, tools/test_pages.py, ...
   conftest.py      # settings and server fixtures (open with `async with Client(server)` in the test)
-  payloads.py      # realistic WordPress JSON builders, e.g. wp_post(**overrides)
+  payloads.py      # realistic WordPress JSON builders, e.g. wp_post(**overrides), wp_page(**overrides)
 scripts/setup-wordpress.sh   # installs + seeds the local Docker site, writes .env
 docker-compose.yml # local WordPress + MariaDB + wpcli (profile "tools")
 Makefile           # make wp-* targets
 .pre-commit-config.yaml  # prek hooks: ruff + pyright via uv run
 ```
 
-Adding a resource (e.g. pages): add `models/pages.py` and `tools/pages.py` with `register(server)`, call it from `tools/register_all()`, and add `tests/tools/test_pages.py`. Tools never use `httpx` directly; they call `get_client(ctx)` and convert results with the model helpers.
+Adding a resource (e.g. media): add `models/media.py` and `tools/media.py` with `register(server)`, call it from `tools/register_all()`, and add `tests/tools/test_media.py`, and add the new tool names to `tests/test_smoke.py`. Reuse the converters in `models/common.py` rather than copying them. Tools never use `httpx` directly; they call `get_client(ctx)` and convert results with the model helpers.
 
 ## Commands
 
@@ -72,7 +74,7 @@ make wp-reset   # stop and delete all data (volumes)
 
 - Site <http://localhost:8080>, wp-admin <http://localhost:8080/wp-admin> as `admin` / `admin`.
 - `WP_ENVIRONMENT_TYPE=local` is set, so Application Passwords work over plain http.
-- The setup script seeds 3 posts (1 draft), 2 pages, 2 categories and 3 tags. It deletes and recreates the `wp-rest-mcp` Application Password on every run, then writes `WP_URL`, `WP_USERNAME` and `WP_APP_PASSWORD` to `.env`, creating it from `.env.example` if missing.
+- The setup script seeds 3 posts (1 draft), 3 pages ("Team" is a child of "About"; `make wp-setup` adds it to sites seeded before it existed), 2 categories and 3 tags. It deletes and recreates the `wp-rest-mcp` Application Password on every run, then writes `WP_URL`, `WP_USERNAME` and `WP_APP_PASSWORD` to `.env`, creating it from `.env.example` if missing.
 - Run WP-CLI with `docker compose run --rm wpcli wp <command>`.
 - To start clean: `make wp-reset && make wp-up`.
 

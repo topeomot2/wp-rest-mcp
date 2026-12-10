@@ -1,10 +1,15 @@
-"""Models shared by every resource."""
+"""Models and converters shared by every resource."""
 
-from typing import Generic, TypeVar
+from typing import Any, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, Field
 
+from wp_rest_mcp.text import html_to_text
+
 T = TypeVar("T")
+
+ContentFormat = Literal["text", "raw"]
+DeleteResult = Literal["trashed", "deleted"]
 
 
 class Paginated(BaseModel, Generic[T]):
@@ -15,3 +20,29 @@ class Paginated(BaseModel, Generic[T]):
     per_page: int = Field(description="Maximum items per page.")
     total: int = Field(description="Total matching items across all pages.")
     total_pages: int = Field(description="Total number of pages.")
+
+
+def rendered_text(data: dict[str, Any], field: str) -> str:
+    """Plain text of a ``{"rendered": ...}`` field such as title or excerpt."""
+    value: Any = data.get(field) or {}
+    return html_to_text(str(value.get("rendered", "")))
+
+
+def content_text(data: dict[str, Any], content_format: ContentFormat) -> str:
+    """The content as plain text, or as stored block markup for ``raw``."""
+    content: dict[str, Any] = data.get("content") or {}
+    if content_format == "raw":
+        return str(content.get("raw", ""))
+    return html_to_text(str(content.get("rendered", "")))
+
+
+def deleted_fields(data: dict[str, Any]) -> dict[str, Any]:
+    """id, title and result of a DELETE response, trashed or permanently deleted."""
+    if data.get("deleted") is True:
+        previous: dict[str, Any] = data["previous"]
+        return {
+            "id": previous["id"],
+            "title": rendered_text(previous, "title"),
+            "result": "deleted",
+        }
+    return {"id": data["id"], "title": rendered_text(data, "title"), "result": "trashed"}
