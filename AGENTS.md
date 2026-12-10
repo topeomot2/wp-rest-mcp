@@ -39,6 +39,7 @@ tests/             # mirrors src/: test_client.py, test_text.py, tools/test_post
 scripts/setup-wordpress.sh   # installs + seeds the local Docker site, writes .env
 docker-compose.yml # local WordPress + MariaDB + wpcli (profile "tools")
 Makefile           # make wp-* targets
+.pre-commit-config.yaml  # prek hooks: ruff + pyright via uv run
 ```
 
 Adding a resource (e.g. pages): add `models/pages.py` and `tools/pages.py` with `register(server)`, call it from `tools/register_all()`, and add `tests/tools/test_pages.py`. Tools never use `httpx` directly; they call `get_client(ctx)` and convert results with the model helpers.
@@ -47,6 +48,8 @@ Adding a resource (e.g. pages): add `models/pages.py` and `tools/pages.py` with 
 
 ```bash
 uv sync                      # install deps (incl. dev group)
+uv run prek install          # install the pre-commit hook (ruff check --fix, ruff format, pyright)
+uv run prek run --all-files  # run the hooks on every file
 uv run wp-rest-mcp           # run the server over stdio
 uv run pytest                # tests
 uv run ruff check .          # lint (add --fix to autofix)

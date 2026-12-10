@@ -69,6 +69,8 @@ Requires [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
+uv run prek install       # git hook: ruff + pyright on every commit
+uv run prek run --all-files  # run the hooks by hand
 uv run pytest
 uv run ruff check .
 uv run ruff format --check .
