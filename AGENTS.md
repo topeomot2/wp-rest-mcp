@@ -86,6 +86,7 @@ make wp-reset   # stop and delete all data (volumes)
 
 - Group related actions into a few tools rather than one tool per endpoint, e.g. a posts tool with an `action` of `list | get | create | update | delete`, or a small set like `list_posts` / `get_post` / `save_post` / `delete_post`. Keep the total tool count low.
 - Names are `snake_case` and descriptive. Descriptions say what the tool does, the important parameters, and what it returns, written for an LLM reader.
+- Annotate every tool with `ToolAnnotations`. Read-only tools set `read_only_hint=True`. Tools that write must set `destructive_hint` explicitly: `True` if they can overwrite, replace or remove existing data (updates and deletes count, even when they only trash an item), and `False` only for purely additive writes. Set `idempotent_hint=False` when repeating a call has extra effects (e.g. creates a second item). `tests/tools/test_annotations.py` fails for any tool that leaves this out, and each resource's tests check its expected hints. There must be a test for every destructive tool that validates that `destructive_hint` is `True`.
 - Deletes move items to the trash by default. Permanent deletion only when `force=True` is passed explicitly, and say so in the description.
 - List tools paginate: accept `page` and `per_page` (default 10, max 100), and return the total counts from `X-WP-Total` / `X-WP-TotalPages`.
 - Return compact results: pick the useful fields (use `_fields` where possible), not the raw WordPress payload. Return rendered titles and excerpts as plain text.

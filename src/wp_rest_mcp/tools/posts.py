@@ -110,7 +110,7 @@ def register(server: MCPServer[AppContext]) -> None:
         data = await get_client(ctx).get(f"/posts/{id}", params=params)
         return post_from_wp(data, content_format)
 
-    @server.tool(annotations=ToolAnnotations(destructive_hint=False, idempotent_hint=False))
+    @server.tool(annotations=ToolAnnotations(destructive_hint=True, idempotent_hint=False))
     async def save_post(
         ctx: Ctx,
         id: Annotated[

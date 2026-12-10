@@ -64,17 +64,36 @@ async def test_post_tools_are_registered_with_expected_params(server: Server) ->
         assert set(tools["delete_post"].input_schema["properties"]) == {"id", "force"}
 
 
-async def test_read_tools_are_annotated_read_only(server: Server) -> None:
+@pytest.mark.parametrize(
+    ("name", "read_only", "destructive"),
+    [
+        ("list_posts", True, None),
+        ("get_post", True, None),
+        # Updates overwrite fields and replace category/tag lists: not additive-only.
+        ("save_post", None, True),
+        ("delete_post", None, True),
+    ],
+)
+async def test_post_tools_have_safety_annotations(
+    server: Server, name: str, read_only: bool | None, destructive: bool | None
+) -> None:
     async with Client(server) as mcp_client:
         tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
 
-        for name in ("list_posts", "get_post"):
-            annotations = tools[name].annotations
-            assert annotations is not None
-            assert annotations.read_only_hint is True
-        delete_annotations = tools["delete_post"].annotations
-        assert delete_annotations is not None
-        assert delete_annotations.destructive_hint is True
+        annotations = tools[name].annotations
+        assert annotations is not None
+        assert annotations.read_only_hint is read_only
+        assert annotations.destructive_hint is destructive
+
+
+async def test_save_post_is_not_idempotent(server: Server) -> None:
+    # Calling it twice without an id creates two posts.
+    async with Client(server) as mcp_client:
+        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+
+        annotations = tools["save_post"].annotations
+        assert annotations is not None
+        assert annotations.idempotent_hint is False
 
 
 async def test_every_param_is_described(server: Server) -> None:
