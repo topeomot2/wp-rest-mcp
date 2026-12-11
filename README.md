@@ -14,6 +14,7 @@ Set these environment variables (or put them in a `.env` file in the working dir
 | `WP_USERNAME`     | The WordPress user the server acts as                           |
 | `WP_APP_PASSWORD` | An [Application Password](https://make.wordpress.org/core/2020/11/05/application-passwords-integration-guide/) for that user |
 | `WP_TIMEOUT`      | Optional HTTP timeout in seconds (default `30`)                 |
+| `WP_UPLOAD_TIMEOUT` | Optional HTTP timeout for `upload_media`, in seconds (default `300`). WordPress resizes images before it answers, so large uploads take longer. |
 | `WP_MAX_UPLOAD_MB` | Optional largest file `upload_media` will send, in MB (default `50`). The site's own upload limit still applies. |
 | `WP_UPLOAD_DIRS`  | Optional folders `upload_media` may read from, separated like `PATH` (`:` on macOS and Linux, `;` on Windows). Unset allows any folder. |
 
@@ -37,7 +38,7 @@ Create an Application Password in wp-admin under **Users → Profile → Applica
 | `update_media` | Update a media item's title, alt text, caption, description, attached post or slug. Only the fields you pass are sent. |
 | `delete_media` | Delete a media item and its file. WordPress has no trash for media, so this always needs `force=true` and is permanent. |
 
-`upload_media` only sends media files (images, audio, video, PDF and office documents), and refuses hidden files and anything inside a hidden folder such as `~/.ssh`. Set `WP_UPLOAD_DIRS` to limit uploads to the folders you choose.
+`upload_media` only sends media files (images, audio, video, PDF and office documents), and refuses hidden files and anything inside a hidden folder such as `~/.ssh`. Dot folders above your home folder or above a `WP_UPLOAD_DIRS` entry are fine. Set `WP_UPLOAD_DIRS` to limit uploads to the folders you choose.
 
 Errors come back as short messages, e.g. "Authentication failed: check WP_USERNAME and WP_APP_PASSWORD."
 

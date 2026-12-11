@@ -186,7 +186,8 @@ def register(server: MCPServer[AppContext]) -> None:
         )
         return media_from_wp(data)
 
-    @server.tool(annotations=ToolAnnotations(destructive_hint=True, idempotent_hint=False))
+    # Setting the same metadata twice has no extra effect.
+    @server.tool(annotations=ToolAnnotations(destructive_hint=True, idempotent_hint=True))
     async def update_media(
         ctx: Ctx,
         id: MediaId,

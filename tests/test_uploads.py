@@ -1,3 +1,4 @@
+import os
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -165,3 +166,101 @@ def test_content_disposition_without_any_ascii() -> None:
     header = content_disposition("日本.png")
 
     assert header.startswith("attachment; filename=\"upload.png\"; filename*=UTF-8''")
+
+
+@pytest.mark.parametrize(
+    ("local_name", "sent_name"),
+    [
+        ('say "hi".png', "say hi.png"),
+        ("line\nbreak.png", "linebreak.png"),
+        ("back\\slash.png", "backslash.png"),
+        ('"".png', "upload.png"),
+    ],
+)
+def test_default_filename_is_cleaned(tmp_path: Path, local_name: str, sent_name: str) -> None:
+    path = _write(tmp_path / local_name)
+
+    upload = _read(path)
+
+    assert upload.filename == sent_name
+    assert "\n" not in content_disposition(upload.filename)
+
+
+def test_file_that_grows_after_stat_is_capped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = _write(tmp_path / "growing.png", b"x" * 5000)
+    real_fstat = os.fstat
+
+    def small_fstat(fd: int) -> os.stat_result:
+        # Pretend the file was small when checked, as if it grew while being read.
+        info = list(real_fstat(fd))
+        info[6] = 10
+        return os.stat_result(info)
+
+    monkeypatch.setattr("wp_rest_mcp.uploads.os.fstat", small_fstat)
+
+    with pytest.raises(ToolError, match="WP_MAX_UPLOAD_MB"):
+        _read(path, max_bytes=2000)
+
+
+@pytest.mark.skipif(not hasattr(os, "O_NOFOLLOW"), reason="needs O_NOFOLLOW")
+def test_file_swapped_for_symlink_after_checks_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    secret = _write(tmp_path / ".ssh" / "key.png")
+    path = _write(tmp_path / "photo.png")
+    real_resolve = Path.resolve
+
+    def resolve_then_swap(self: Path, strict: bool = False) -> Path:
+        resolved = real_resolve(self, strict)
+        if resolved == path:
+            # Swap the checked file for a symlink before it is opened.
+            path.unlink()
+            path.symlink_to(secret)
+        return resolved
+
+    monkeypatch.setattr(Path, "resolve", resolve_then_swap)
+
+    with pytest.raises(ToolError, match="Can't open"):
+        _read(path)
+
+
+def test_allowed_dir_inside_a_dot_folder(tmp_path: Path) -> None:
+    allowed = tmp_path / ".local" / "share" / "wp-uploads"
+    inside = _write(allowed / "a.png")
+
+    assert _read(inside, allowed_dirs=[allowed]).filename == "a.png"
+    with pytest.raises(ToolError, match="hidden"):
+        _read(_write(allowed / ".cache" / "b.png"), allowed_dirs=[allowed])
+
+
+def test_dot_folders_above_home_are_fine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    home = tmp_path / ".ecryptfs" / "me"
+    monkeypatch.setenv("HOME", str(home))
+    inside = _write(home / "Pictures" / "a.png")
+
+    assert _read(inside).filename == "a.png"
+    with pytest.raises(ToolError, match="hidden"):
+        _read(_write(home / ".ssh" / "k.png"))
+
+
+def test_allowed_dir_matches_same_folder_spelled_differently(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # On macOS "pictures" and "Pictures" are the same folder, but resolve() keeps the
+    # spelling it was given. Simulate that with a link that resolve() leaves alone.
+    real = tmp_path / "Pictures"
+    inside = _write(real / "a.png")
+    other_spelling = tmp_path / "pictures"
+    other_spelling.symlink_to(real)
+    real_resolve = Path.resolve
+
+    def keep_spelling(self: Path, strict: bool = False) -> Path:
+        return self if self == other_spelling else real_resolve(self, strict)
+
+    monkeypatch.setattr(Path, "resolve", keep_spelling)
+
+    assert _read(inside, allowed_dirs=[other_spelling]).filename == "a.png"
+    with pytest.raises(ToolError, match="WP_UPLOAD_DIRS"):
+        _read(_write(tmp_path / "Other" / "b.png"), allowed_dirs=[other_spelling])

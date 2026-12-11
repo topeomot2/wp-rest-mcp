@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     """WordPress connection settings.
 
     Read from ``WP_URL``, ``WP_USERNAME`` and ``WP_APP_PASSWORD``, plus the optional
-    ``WP_TIMEOUT``, ``WP_MAX_UPLOAD_MB`` and ``WP_UPLOAD_DIRS``.
+    ``WP_TIMEOUT``, ``WP_UPLOAD_TIMEOUT``, ``WP_MAX_UPLOAD_MB`` and ``WP_UPLOAD_DIRS``.
     """
 
     model_config = SettingsConfigDict(
@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     username: str
     app_password: SecretStr
     timeout: float = 30.0
+    upload_timeout: float = Field(default=300.0, gt=0)
     max_upload_mb: float = Field(default=50.0, gt=0)
     upload_dirs: Annotated[list[Path], NoDecode] = Field(
         default_factory=list[Path],

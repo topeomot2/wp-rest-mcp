@@ -108,7 +108,8 @@ make wp-reset   # stop and delete all data (volumes)
 - Map errors to clear messages: WordPress error bodies have `code`, `message` and `data.status`. Turn 401/403/404/400 and connection errors into short, actionable errors (e.g. "Authentication failed: check WP_USERNAME and WP_APP_PASSWORD"), never raw tracebacks.
 - Discover post types and their REST bases through `/types` instead of assuming them. This is needed before supporting custom types (out of scope for now).
 - Media uploads send the binary body with `Content-Disposition: attachment; filename=...` and the correct `Content-Type`, with metadata (title, alt_text, ...) as query params in the same request.
-- Uploads read local files, so they go through `uploads.read_upload()`: an allow-list of media extensions (no text formats), no hidden files or folders (checked after resolving symlinks), optional `WP_UPLOAD_DIRS` and the `WP_MAX_UPLOAD_MB` cap. Read files off the event loop (`anyio.to_thread.run_sync`).
+- Uploads read local files, so they go through `uploads.read_upload()`: an allow-list of media extensions (no text formats), no hidden files or folders below the home folder or the matching `WP_UPLOAD_DIRS` entry (checked after resolving symlinks), optional `WP_UPLOAD_DIRS` (matched with `samefile`, so letter case doesn't matter on macOS) and the `WP_MAX_UPLOAD_MB` cap. The file is opened once with `O_NOFOLLOW` and size-checked and read from that handle. Local file names are cleaned before they go in `Content-Disposition`. Read files off the event loop (`anyio.to_thread.run_sync`).
+- Uploads use `WP_UPLOAD_TIMEOUT` (default 300 s), and an upload timeout tells the model to check `list_media` before retrying, since WordPress may already have stored the file.
 
 ## Testing
 

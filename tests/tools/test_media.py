@@ -125,7 +125,7 @@ async def test_media_tools_are_registered_with_expected_params(server: Server) -
         ("get_media", True, None, None),
         # Uploading only adds a new item, but twice adds two.
         ("upload_media", None, False, False),
-        ("update_media", None, True, False),
+        ("update_media", None, True, True),
         ("delete_media", None, True, None),
     ],
 )
@@ -398,6 +398,45 @@ async def test_upload_media_uses_size_and_folder_settings(
         assert "WP_MAX_UPLOAD_MB" in _error_text(too_big)
         assert "WP_UPLOAD_DIRS" in _error_text(elsewhere)
         assert not route.called
+
+
+@respx.mock
+async def test_upload_media_uses_upload_timeout(settings: Settings, png_file: Path) -> None:
+    slow = settings.model_copy(update={"upload_timeout": 123.0})
+    async with Client(create_server(slow)) as mcp_client:
+        route = respx.post(MEDIA).respond(201, json=wp_media())
+
+        await mcp_client.call_tool("upload_media", {"file_path": str(png_file)})
+
+        timeouts = route.calls.last.request.extensions["timeout"]
+        assert timeouts["read"] == 123.0
+
+
+@respx.mock
+async def test_upload_media_timeout_warns_against_blind_retry(
+    server: Server, png_file: Path
+) -> None:
+    async with Client(server) as mcp_client:
+        respx.post(MEDIA).mock(side_effect=httpx.ReadTimeout("slow"))
+
+        result = await mcp_client.call_tool("upload_media", {"file_path": str(png_file)})
+
+        text = _error_text(result)
+        assert "timed out after 300s" in text
+        assert "check list_media" in text
+
+
+@respx.mock
+async def test_upload_media_cleans_local_filename(server: Server, tmp_path: Path) -> None:
+    path = tmp_path / 'say "hi".png'
+    path.write_bytes(PNG)
+    async with Client(server) as mcp_client:
+        route = respx.post(MEDIA).respond(201, json=wp_media())
+
+        await mcp_client.call_tool("upload_media", {"file_path": str(path)})
+
+        disposition = route.calls.last.request.headers["Content-Disposition"]
+        assert disposition == 'attachment; filename="say hi.png"'
 
 
 @respx.mock

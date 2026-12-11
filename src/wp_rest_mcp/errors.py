@@ -61,6 +61,15 @@ def error_for_transport(exc: httpx.TransportError, timeout: float) -> ToolError:
     return ToolError("Could not reach your WordPress site: check WP_URL and that the site is up.")
 
 
+def error_for_upload_timeout(timeout: float) -> ToolError:
+    """Build the ToolError for an upload that timed out. The file may already be stored."""
+    return ToolError(
+        f"The upload timed out after {timeout:g}s. WordPress may still have saved the file: "
+        "check list_media for it before uploading again. Raise WP_UPLOAD_TIMEOUT for large "
+        "files."
+    )
+
+
 def error_for_redirect(response: httpx.Response) -> ToolError:
     """Build the ToolError for a 3xx response. Never include the URLs involved."""
     return ToolError(

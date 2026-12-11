@@ -53,6 +53,7 @@ def test_settings_missing_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_upload_settings_defaults(settings: Settings) -> None:
     assert settings.max_upload_mb == 50
+    assert settings.upload_timeout == 300
     assert settings.upload_dirs == []
 
 
