@@ -4,18 +4,28 @@ from typing import Annotated, Any, Literal
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
-from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 from pydantic import Field
 
 from wp_rest_mcp.context import AppContext, get_client
 from wp_rest_mcp.models.categories import CATEGORY_FIELDS, Category, category_from_wp
 from wp_rest_mcp.models.common import Paginated
-from wp_rest_mcp.models.terms import DeletedTerm, deleted_term_from_wp
+from wp_rest_mcp.models.terms import DeletedTerm
+from wp_rest_mcp.tools.terms import Taxonomy
 
 Ctx = Context[AppContext, Any]
 CategoryId = Annotated[int, Field(description="The category id.", ge=1)]
-_FIELDS = ",".join(CATEGORY_FIELDS)
+CATEGORIES = Taxonomy(
+    rest_base="/categories",
+    noun="category",
+    fields=CATEGORY_FIELDS,
+    convert=category_from_wp,
+    page_type=Paginated[Category],
+    delete_refusal=(
+        "Categories can't be moved to the trash, so deleting is permanent: pass "
+        "force=true only if the user explicitly wants this category deleted."
+    ),
+)
 
 
 def register(server: MCPServer[AppContext]) -> None:
@@ -38,6 +48,9 @@ def register(server: MCPServer[AppContext]) -> None:
             list[int] | None,
             Field(description="Only these category ids, e.g. the ids a post lists."),
         ] = None,
+        slug: Annotated[
+            str | None, Field(description="Only the category with this exact slug.")
+        ] = None,
         hide_empty: Annotated[
             bool, Field(description="True skips categories that have no posts.")
         ] = False,
@@ -56,39 +69,26 @@ def register(server: MCPServer[AppContext]) -> None:
         link, parent id) plus total and total_pages, so you can request further pages.
         Use include to turn the category ids from list_posts or get_post into names.
         """
-        if include == []:
-            # WordPress treats an empty include as no filter and returns everything.
-            return Paginated[Category](
-                items=[], page=page, per_page=per_page, total=0, total_pages=0
-            )
-        result = await get_client(ctx).get_page(
-            "/categories",
-            params={
+        return await CATEGORIES.list(
+            get_client(ctx),
+            filters={
                 "search": search,
                 "parent": parent,
                 "post": post,
                 "include": include,
+                "slug": slug,
                 "hide_empty": hide_empty,
                 "orderby": orderby,
                 "order": order,
-                "page": page,
-                "per_page": per_page,
-                "_fields": _FIELDS,
             },
-        )
-        return Paginated[Category](
-            items=[category_from_wp(item) for item in result.items],
             page=page,
             per_page=per_page,
-            total=result.total,
-            total_pages=result.total_pages,
         )
 
     @server.tool(annotations=ToolAnnotations(read_only_hint=True))
     async def get_category(ctx: Ctx, id: CategoryId) -> Category:
         """Get one category by id: name, slug, description, post count, link and parent id."""
-        data = await get_client(ctx).get(f"/categories/{id}", params={"_fields": _FIELDS})
-        return category_from_wp(data)
+        return await CATEGORIES.get(get_client(ctx), id)
 
     @server.tool(annotations=ToolAnnotations(destructive_hint=True, idempotent_hint=False))
     async def save_category(
@@ -111,22 +111,8 @@ def register(server: MCPServer[AppContext]) -> None:
         Creating needs a name; if a category with that name already exists under the same
         parent, the error gives its id so you can use it instead. Returns the saved category.
         """
-        fields: dict[str, Any] = {
-            "name": name,
-            "slug": slug,
-            "description": description,
-            "parent": parent,
-        }
-        body = {key: value for key, value in fields.items() if value is not None}
-        if id is None:
-            if name is None:
-                raise ToolError("Creating a category needs a name.")
-            data = await get_client(ctx).post("/categories", json=body)
-        else:
-            if not body:
-                raise ToolError("Nothing to update: pass at least one field to change.")
-            data = await get_client(ctx).post(f"/categories/{id}", json=body)
-        return category_from_wp(data)
+        fields = {"name": name, "slug": slug, "description": description, "parent": parent}
+        return await CATEGORIES.save(get_client(ctx), id, fields)
 
     @server.tool(annotations=ToolAnnotations(destructive_hint=True))
     async def delete_category(
@@ -148,10 +134,4 @@ def register(server: MCPServer[AppContext]) -> None:
         and the default category itself (usually Uncategorized) cannot be deleted.
         Returns the id, name and result "deleted".
         """
-        if not force:
-            raise ToolError(
-                "Categories can't be moved to the trash, so deleting is permanent: pass "
-                "force=true only if the user explicitly wants this category deleted."
-            )
-        data = await get_client(ctx).delete(f"/categories/{id}", params={"force": True})
-        return deleted_term_from_wp(data)
+        return await CATEGORIES.delete(get_client(ctx), id, force=force)

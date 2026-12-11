@@ -278,6 +278,31 @@ async def test_save_tag_create_needs_name(server: Server) -> None:
         assert not route.called
 
 
+@respx.mock
+@pytest.mark.parametrize("arguments", [{"name": ""}, {"name": "   "}])
+async def test_save_tag_create_rejects_blank_name(
+    server: Server, arguments: dict[str, Any]
+) -> None:
+    async with Client(server) as mcp_client:
+        route = respx.post(TAGS).respond(201, json=wp_tag())
+
+        result = await mcp_client.call_tool("save_tag", arguments)
+
+        assert _error_text(result).endswith("Creating a tag needs a name.")
+        assert not route.called
+
+
+@respx.mock
+async def test_save_tag_update_rejects_blank_name(server: Server) -> None:
+    async with Client(server) as mcp_client:
+        route = respx.post(TAG_7).respond(json=wp_tag())
+
+        result = await mcp_client.call_tool("save_tag", {"id": 7, "name": "  "})
+
+        assert _error_text(result).endswith("A tag name can't be blank.")
+        assert not route.called
+
+
 async def test_save_tag_update_needs_a_field(server: Server) -> None:
     async with Client(server) as mcp_client:
         result = await mcp_client.call_tool("save_tag", {"id": 7})

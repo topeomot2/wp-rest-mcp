@@ -4,23 +4,27 @@ from typing import Annotated, Any, Literal
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
-from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 from pydantic import Field
 
 from wp_rest_mcp.context import AppContext, get_client
 from wp_rest_mcp.models.common import Paginated
-from wp_rest_mcp.models.terms import (
-    TERM_FIELDS,
-    DeletedTerm,
-    Term,
-    deleted_term_from_wp,
-    term_from_wp,
-)
+from wp_rest_mcp.models.terms import TERM_FIELDS, DeletedTerm, Term, term_from_wp
+from wp_rest_mcp.tools.terms import Taxonomy
 
 Ctx = Context[AppContext, Any]
 TagId = Annotated[int, Field(description="The tag id.", ge=1)]
-_FIELDS = ",".join(TERM_FIELDS)
+TAGS = Taxonomy(
+    rest_base="/tags",
+    noun="tag",
+    fields=TERM_FIELDS,
+    convert=term_from_wp,
+    page_type=Paginated[Term],
+    delete_refusal=(
+        "Tags can't be moved to the trash, so deleting is permanent and removes the tag "
+        "from every post: pass force=true only if the user explicitly wants it deleted."
+    ),
+)
 
 
 def register(server: MCPServer[AppContext]) -> None:
@@ -56,12 +60,9 @@ def register(server: MCPServer[AppContext]) -> None:
         plus total and total_pages, so you can request further pages.
         Use include to turn the tag ids from list_posts or get_post into names.
         """
-        if include == []:
-            # WordPress treats an empty include as no filter and returns everything.
-            return Paginated[Term](items=[], page=page, per_page=per_page, total=0, total_pages=0)
-        result = await get_client(ctx).get_page(
-            "/tags",
-            params={
+        return await TAGS.list(
+            get_client(ctx),
+            filters={
                 "search": search,
                 "post": post,
                 "include": include,
@@ -69,24 +70,15 @@ def register(server: MCPServer[AppContext]) -> None:
                 "hide_empty": hide_empty,
                 "orderby": orderby,
                 "order": order,
-                "page": page,
-                "per_page": per_page,
-                "_fields": _FIELDS,
             },
-        )
-        return Paginated[Term](
-            items=[term_from_wp(item) for item in result.items],
             page=page,
             per_page=per_page,
-            total=result.total,
-            total_pages=result.total_pages,
         )
 
     @server.tool(annotations=ToolAnnotations(read_only_hint=True))
     async def get_tag(ctx: Ctx, id: TagId) -> Term:
         """Get one tag by id: name, slug, description, post count and link."""
-        data = await get_client(ctx).get(f"/tags/{id}", params={"_fields": _FIELDS})
-        return term_from_wp(data)
+        return await TAGS.get(get_client(ctx), id)
 
     @server.tool(annotations=ToolAnnotations(destructive_hint=True, idempotent_hint=False))
     async def save_tag(
@@ -106,17 +98,9 @@ def register(server: MCPServer[AppContext]) -> None:
         Creating needs a name; if a tag with that name already exists, the error gives its
         id so you can use it instead. Returns the saved tag.
         """
-        fields: dict[str, Any] = {"name": name, "slug": slug, "description": description}
-        body = {key: value for key, value in fields.items() if value is not None}
-        if id is None:
-            if name is None:
-                raise ToolError("Creating a tag needs a name.")
-            data = await get_client(ctx).post("/tags", json=body)
-        else:
-            if not body:
-                raise ToolError("Nothing to update: pass at least one field to change.")
-            data = await get_client(ctx).post(f"/tags/{id}", json=body)
-        return term_from_wp(data)
+        return await TAGS.save(
+            get_client(ctx), id, {"name": name, "slug": slug, "description": description}
+        )
 
     @server.tool(annotations=ToolAnnotations(destructive_hint=True))
     async def delete_tag(
@@ -133,10 +117,4 @@ def register(server: MCPServer[AppContext]) -> None:
         nothing is deleted. The tag is removed from every post that uses it.
         Returns the id, name and result "deleted".
         """
-        if not force:
-            raise ToolError(
-                "Tags can't be moved to the trash, so deleting is permanent and removes the tag "
-                "from every post: pass force=true only if the user explicitly wants it deleted."
-            )
-        data = await get_client(ctx).delete(f"/tags/{id}", params={"force": True})
-        return deleted_term_from_wp(data)
+        return await TAGS.delete(get_client(ctx), id, force=force)
