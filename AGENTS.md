@@ -34,6 +34,7 @@ src/wp_rest_mcp/
     categories.py
     media.py
     search.py      # SearchResult; term hits carry the taxonomy in WordPress's "type"
+    users.py       # CurrentUser, curated CAPABILITIES
   tools/           # one module per resource, each with register(server)
     __init__.py    # register_all(server) calls every resource's register()
     posts.py       # list_posts, get_post, save_post, delete_post
@@ -43,6 +44,7 @@ src/wp_rest_mcp/
     terms.py       # Taxonomy: list/get/save/delete logic shared by categories and tags (no tools)
     media.py       # list_media, get_media, upload_media, update_media, delete_media
     search.py      # search_site
+    users.py       # get_current_user (users/me)
   __main__.py      # python -m wp_rest_mcp
   py.typed
 tests/             # mirrors src/: test_client.py, test_text.py, tools/test_pages.py, ...
