@@ -43,6 +43,11 @@ def error_for_response(response: httpx.Response) -> ToolError:
         return ToolError(f"Permission denied: {message} ({code})")
     if status == 404:
         return ToolError(f"Not found: {message}")
+    if status == 413:
+        return ToolError(
+            "The file is larger than your WordPress site accepts: raise the server's upload "
+            "limit or upload a smaller file."
+        )
     if status == 400:
         details = _param_details(body) if body else ""
         return ToolError(f"Invalid request: {message}{details}")
@@ -54,6 +59,15 @@ def error_for_transport(exc: httpx.TransportError, timeout: float) -> ToolError:
     if isinstance(exc, httpx.TimeoutException):
         return ToolError(f"Your WordPress site timed out after {timeout:g}s: try again later.")
     return ToolError("Could not reach your WordPress site: check WP_URL and that the site is up.")
+
+
+def error_for_upload_timeout(timeout: float) -> ToolError:
+    """Build the ToolError for an upload that timed out. The file may already be stored."""
+    return ToolError(
+        f"The upload timed out after {timeout:g}s. WordPress may still have saved the file: "
+        "check list_media for it before uploading again. Raise WP_UPLOAD_TIMEOUT for large "
+        "files."
+    )
 
 
 def error_for_redirect(response: httpx.Response) -> ToolError:

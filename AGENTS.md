@@ -21,30 +21,33 @@ Guidance for AI coding agents (and humans) working in this repo.
 src/wp_rest_mcp/
   server.py        # wiring only: create_server(settings=None) builds the MCPServer; main() runs stdio
   settings.py      # Settings (WP_* env vars / .env); get_settings() is cached
-  context.py       # AppContext + lifespan: one shared WordPressClient per server; get_client(ctx)
-  client.py        # WordPressClient: base URL, Basic auth, timeout, get/get_page/post/delete
+  context.py       # AppContext + lifespan: shared WordPressClient + Settings; get_client(ctx), get_app_settings(ctx)
+  client.py        # WordPressClient: base URL, Basic auth, timeout, get/get_page/post/delete/upload
   errors.py        # maps HTTP status / WP error bodies / connection errors to ToolError
   text.py          # html_to_text() for rendered titles, excerpts and content
+  uploads.py       # read_upload() checks a local file (type, hidden, folders, size); content_disposition()
   models/          # one module per resource: compact pydantic results + from-WP converters
     common.py      # Paginated[T] + shared converters (rendered_text, content_text, deleted_fields)
     posts.py
     pages.py
+    media.py
   tools/           # one module per resource, each with register(server)
     __init__.py    # register_all(server) calls every resource's register()
     posts.py       # list_posts, get_post, save_post, delete_post
     pages.py       # list_pages, get_page, save_page, delete_page
+    media.py       # list_media, get_media, upload_media, update_media, delete_media
   __main__.py      # python -m wp_rest_mcp
   py.typed
 tests/             # mirrors src/: test_client.py, test_text.py, tools/test_pages.py, ...
   conftest.py      # settings and server fixtures (open with `async with Client(server)` in the test)
-  payloads.py      # realistic WordPress JSON builders, e.g. wp_post(**overrides), wp_page(**overrides)
+  payloads.py      # realistic WordPress JSON builders, e.g. wp_post(**overrides), wp_page(**overrides), wp_media(**overrides)
 scripts/setup-wordpress.sh   # installs + seeds the local Docker site, writes .env
 docker-compose.yml # local WordPress + MariaDB + wpcli (profile "tools")
 Makefile           # make wp-* targets
 .pre-commit-config.yaml  # prek hooks: ruff + pyright via uv run
 ```
 
-Adding a resource (e.g. media): add `models/media.py` and `tools/media.py` with `register(server)`, call it from `tools/register_all()`, and add `tests/tools/test_media.py`, and add the new tool names to `tests/test_smoke.py`. Reuse the converters in `models/common.py` rather than copying them. Tools never use `httpx` directly; they call `get_client(ctx)` and convert results with the model helpers.
+Adding a resource (e.g. categories): add `models/categories.py` and `tools/categories.py` with `register(server)`, call it from `tools/register_all()`, and add `tests/tools/test_categories.py`, and add the new tool names to `tests/test_smoke.py`. Reuse the converters in `models/common.py` rather than copying them. Tools never use `httpx` directly; they call `get_client(ctx)` and convert results with the model helpers.
 
 ## Commands
 
@@ -93,6 +96,7 @@ make wp-reset   # stop and delete all data (volumes)
 - Names are `snake_case` and descriptive. Descriptions say what the tool does, the important parameters, and what it returns, written for an LLM reader.
 - Annotate every tool with `ToolAnnotations`. Read-only tools set `read_only_hint=True`. Tools that write must set `destructive_hint` explicitly: `True` if they can overwrite, replace or remove existing data (updates and deletes count, even when they only trash an item), and `False` only for purely additive writes. Set `idempotent_hint=False` when repeating a call has extra effects (e.g. creates a second item). `tests/tools/test_annotations.py` fails for any tool that leaves this out, and each resource's tests check its expected hints. There must be a test for every destructive tool that validates that `destructive_hint` is `True`.
 - Deletes move items to the trash by default. Permanent deletion only when `force=True` is passed explicitly, and say so in the description.
+- Where WordPress has no trash (e.g. media), the delete tool refuses unless `force=True` is passed, so permanent deletion is always explicit.
 - List tools paginate: accept `page` and `per_page` (default 10, max 100), and return the total counts from `X-WP-Total` / `X-WP-TotalPages`.
 - Return compact results: pick the useful fields (use `_fields` where possible), not the raw WordPress payload. Return rendered titles and excerpts as plain text.
 
@@ -103,7 +107,9 @@ make wp-reset   # stop and delete all data (volumes)
 - Timeouts come from `Settings.timeout`.
 - Map errors to clear messages: WordPress error bodies have `code`, `message` and `data.status`. Turn 401/403/404/400 and connection errors into short, actionable errors (e.g. "Authentication failed: check WP_USERNAME and WP_APP_PASSWORD"), never raw tracebacks.
 - Discover post types and their REST bases through `/types` instead of assuming them. This is needed before supporting custom types (out of scope for now).
-- Media uploads send the binary body with `Content-Disposition: attachment; filename=...` and the correct `Content-Type`.
+- Media uploads send the binary body with `Content-Disposition: attachment; filename=...` and the correct `Content-Type`, with metadata (title, alt_text, ...) as query params in the same request.
+- Uploads read local files, so they go through `uploads.read_upload()`: an allow-list of media extensions (no text formats), no hidden files or folders below the home folder or the matching `WP_UPLOAD_DIRS` entry (checked after resolving symlinks), optional `WP_UPLOAD_DIRS` (matched with `samefile`, so letter case doesn't matter on macOS) and the `WP_MAX_UPLOAD_MB` cap. The file is opened once with `O_NOFOLLOW` and size-checked and read from that handle. Local file names are cleaned before they go in `Content-Disposition`. Read files off the event loop (`anyio.to_thread.run_sync`).
+- Uploads use `WP_UPLOAD_TIMEOUT` (default 300 s), and an upload timeout tells the model to check `list_media` before retrying, since WordPress may already have stored the file.
 
 ## Testing
 
