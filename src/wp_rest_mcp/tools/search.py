@@ -10,10 +10,14 @@ from pydantic import Field
 
 from wp_rest_mcp.context import AppContext, get_client
 from wp_rest_mcp.models.common import Paginated
-from wp_rest_mcp.models.search import SEARCH_FIELDS, SearchResult, result_from_wp
+from wp_rest_mcp.models.search import (
+    SEARCH_FIELDS,
+    SearchResult,
+    SearchType,
+    search_result_from_wp,
+)
 
 Ctx = Context[AppContext, Any]
-SearchType = Literal["post", "term"]
 Subtype = Literal["post", "page", "category", "post_tag"]
 _FIELDS = ",".join(SEARCH_FIELDS)
 _SUBTYPE_TYPE: dict[Subtype, SearchType] = {
@@ -26,12 +30,11 @@ _SUBTYPE_TYPE: dict[Subtype, SearchType] = {
 
 def _check_subtypes(type: SearchType, subtypes: list[Subtype]) -> None:
     """Raise when a subtype belongs to the other search type: WordPress rejects the mix."""
-    for other in ("post", "term"):
-        if other == type:
-            continue
-        wrong = [subtype for subtype in subtypes if _SUBTYPE_TYPE[subtype] == other]
-        if wrong:
-            raise ToolError(f"subtypes {', '.join(wrong)} need type '{other}'.")
+    wrong = [subtype for subtype in subtypes if _SUBTYPE_TYPE[subtype] != type]
+    if wrong:
+        other = "term" if type == "post" else "post"
+        needs = "subtypes {} need" if len(wrong) > 1 else "subtype {} needs"
+        raise ToolError(f"{needs.format(', '.join(wrong))} type '{other}'.")
 
 
 def register(server: MCPServer[AppContext]) -> None:
@@ -76,14 +79,14 @@ def register(server: MCPServer[AppContext]) -> None:
                 "search": query,
                 "type": type,
                 "subtype": ",".join(subtypes) if subtypes else None,
-                "exclude": exclude,
+                "exclude": exclude or None,
                 "page": page,
                 "per_page": per_page,
                 "_fields": _FIELDS,
             },
         )
         return Paginated[SearchResult](
-            items=[result_from_wp(item, type) for item in result.items],
+            items=[search_result_from_wp(item, type) for item in result.items],
             page=page,
             per_page=per_page,
             total=result.total,

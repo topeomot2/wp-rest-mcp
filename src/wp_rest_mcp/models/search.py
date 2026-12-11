@@ -8,6 +8,8 @@ from wp_rest_mcp.text import html_to_text
 
 SEARCH_FIELDS = ("id", "title", "url", "type", "subtype")
 
+SearchType = Literal["post", "term"]
+
 
 class SearchResult(BaseModel):
     """One hit from /wp/v2/search."""
@@ -15,11 +17,11 @@ class SearchResult(BaseModel):
     id: int = Field(description="Id of the post, page or term.")
     title: str = Field(description="Title or term name as plain text.")
     url: str = Field(description="Public URL.")
-    type: Literal["post", "term"] = Field(description="post for posts and pages, term for terms.")
+    type: SearchType = Field(description="post for posts and pages, term for terms.")
     subtype: str = Field(description="post, page, category, post_tag or a custom type.")
 
 
-def result_from_wp(data: dict[str, Any], search_type: Literal["post", "term"]) -> SearchResult:
+def search_result_from_wp(data: dict[str, Any], search_type: SearchType) -> SearchResult:
     """Convert one hit. WordPress puts the taxonomy in ``type`` for term hits and sends no
     ``subtype``, so the search type is passed in and the taxonomy becomes the subtype."""
     subtype = data.get("type") if search_type == "term" else data.get("subtype")

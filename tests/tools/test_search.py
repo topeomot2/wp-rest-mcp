@@ -120,6 +120,16 @@ async def test_search_site_searches_terms(server: Server) -> None:
         ]
 
 
+@respx.mock
+async def test_search_site_empty_exclude_sends_no_exclude(server: Server) -> None:
+    async with Client(server) as mcp_client:
+        route = respx.get(SEARCH).respond(json=[])
+
+        await mcp_client.call_tool("search_site", {"query": "hello", "exclude": []})
+
+        assert "exclude" not in route.calls.last.request.url.params
+
+
 # --- results -----------------------------------------------------------------
 
 
@@ -212,7 +222,7 @@ async def test_search_site_rejects_bad_arguments(server: Server, arguments: dict
         ),
         (
             {"query": "x", "type": "term", "subtypes": ["post", "category"]},
-            "subtypes post need type 'post'.",
+            "subtype post needs type 'post'.",
         ),
     ],
 )
