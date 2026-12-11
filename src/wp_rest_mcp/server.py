@@ -1,5 +1,7 @@
 """MCP server entry point: wires settings, the shared client and the tools together."""
 
+import argparse
+from collections.abc import Sequence
 from importlib.metadata import version
 
 from mcp.server import MCPServer
@@ -23,6 +25,14 @@ def create_server(settings: Settings | None = None) -> MCPServer[AppContext]:
     return server
 
 
-def main() -> None:
-    """Console-script entry point: run the server over stdio."""
+def main(argv: Sequence[str] | None = None) -> None:
+    """Console-script entry point: run the server over stdio, or print the version."""
+    parser = argparse.ArgumentParser(
+        prog=SERVER_NAME,
+        description="MCP server for the WordPress REST API. Runs over stdio.",
+    )
+    parser.add_argument(
+        "--version", action="version", version=f"{SERVER_NAME} {version('wp-rest-mcp')}"
+    )
+    parser.parse_args(argv)
     create_server().run()
