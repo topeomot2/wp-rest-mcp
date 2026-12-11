@@ -1,28 +1,14 @@
-import json
 from typing import Any
 
 import httpx
 import pytest
 import respx
 from mcp import Client
-from mcp_types import CallToolResult, TextContent
 
-from tests.conftest import API_URL, Server
+from tests.conftest import API_URL, Server, error_text, request_body
 from tests.payloads import wp_post
 
 POST_42 = f"{API_URL}/posts/42"
-
-
-def _error_text(result: CallToolResult) -> str:
-    assert result.is_error
-    content = result.content[0]
-    assert isinstance(content, TextContent)
-    return content.text
-
-
-def _body(route: respx.Route) -> dict[str, Any]:
-    body: dict[str, Any] = json.loads(route.calls.last.request.content)
-    return body
 
 
 # --- registration and schema -------------------------------------------------
@@ -272,7 +258,7 @@ async def test_save_post_without_id_creates(server: Server) -> None:
             "save_post", {"title": "New", "content": "<p>Body</p>", "categories": [3]}
         )
 
-        assert _body(route) == {"title": "New", "content": "<p>Body</p>", "categories": [3]}
+        assert request_body(route) == {"title": "New", "content": "<p>Body</p>", "categories": [3]}
         assert result.structured_content is not None
         assert result.structured_content["id"] == 99
         assert result.structured_content["status"] == "draft"
@@ -285,7 +271,7 @@ async def test_save_post_with_id_updates_only_given_fields(server: Server) -> No
 
         result = await mcp_client.call_tool("save_post", {"id": 42, "status": "publish"})
 
-        assert _body(route) == {"status": "publish"}
+        assert request_body(route) == {"status": "publish"}
         assert result.structured_content is not None
         assert result.structured_content["id"] == 42
 
@@ -297,7 +283,7 @@ async def test_save_post_create_needs_title_or_content(server: Server) -> None:
 
         result = await mcp_client.call_tool("save_post", {"status": "draft"})
 
-        assert _error_text(result).endswith("Creating a post needs a title or content.")
+        assert error_text(result).endswith("Creating a post needs a title or content.")
         assert not route.called
 
 
@@ -308,7 +294,7 @@ async def test_save_post_update_needs_a_field(server: Server) -> None:
 
         result = await mcp_client.call_tool("save_post", {"id": 42})
 
-        assert _error_text(result).endswith("Nothing to update: pass at least one field to change.")
+        assert error_text(result).endswith("Nothing to update: pass at least one field to change.")
         assert not route.called
 
 
@@ -368,7 +354,7 @@ async def test_tools_report_auth_failure(
 
         result = await mcp_client.call_tool(tool, arguments)
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "Authentication failed: check WP_USERNAME and WP_APP_PASSWORD."
         )
 
@@ -397,7 +383,7 @@ async def test_tools_report_missing_post(
 
         result = await mcp_client.call_tool(tool, arguments)
 
-        assert _error_text(result).endswith("Not found: Invalid post ID.")
+        assert error_text(result).endswith("Not found: Invalid post ID.")
 
 
 @respx.mock
@@ -407,6 +393,6 @@ async def test_tools_report_connection_failure(server: Server) -> None:
 
         result = await mcp_client.call_tool("list_posts", {})
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "Could not reach your WordPress site: check WP_URL and that the site is up."
         )

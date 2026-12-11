@@ -4,19 +4,11 @@ import httpx
 import pytest
 import respx
 from mcp import Client
-from mcp_types import CallToolResult, TextContent
 
-from tests.conftest import API_URL, Server
+from tests.conftest import API_URL, Server, error_text
 from tests.payloads import wp_search_result, wp_term_search_result
 
 SEARCH = f"{API_URL}/search"
-
-
-def _error_text(result: CallToolResult) -> str:
-    assert result.is_error
-    content = result.content[0]
-    assert isinstance(content, TextContent)
-    return content.text
 
 
 # --- registration and schema -------------------------------------------------
@@ -235,7 +227,7 @@ async def test_search_site_rejects_subtype_type_mismatch(
 
         result = await mcp_client.call_tool("search_site", arguments)
 
-        assert _error_text(result).endswith(message)
+        assert error_text(result).endswith(message)
         assert not route.called
 
 
@@ -251,7 +243,7 @@ async def test_search_site_reports_auth_failure(server: Server) -> None:
 
         result = await mcp_client.call_tool("search_site", {"query": "x"})
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "Authentication failed: check WP_USERNAME and WP_APP_PASSWORD."
         )
 
@@ -270,7 +262,7 @@ async def test_search_site_reports_missing_route(server: Server) -> None:
 
         result = await mcp_client.call_tool("search_site", {"query": "x"})
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "Not found: No route was found matching the URL and request method."
         )
 
@@ -289,7 +281,7 @@ async def test_search_site_reports_invalid_params(server: Server) -> None:
 
         result = await mcp_client.call_tool("search_site", {"query": "x"})
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "Invalid request: Invalid parameter(s): subtype "
             "(subtype: subtype[0] is not one of post.)"
         )
@@ -302,6 +294,6 @@ async def test_search_site_reports_connection_failure(server: Server) -> None:
 
         result = await mcp_client.call_tool("search_site", {"query": "x"})
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "Could not reach your WordPress site: check WP_URL and that the site is up."
         )

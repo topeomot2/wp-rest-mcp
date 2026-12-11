@@ -18,7 +18,12 @@ class SearchResult(BaseModel):
     title: str = Field(description="Title or term name as plain text.")
     url: str = Field(description="Public URL.")
     type: SearchType = Field(description="post for posts and pages, term for terms.")
-    subtype: str = Field(description="post, page, category, post_tag or a custom type.")
+    subtype: str = Field(
+        description=(
+            "post, page, category or post_tag. With no subtypes filter it can also be a "
+            "custom post type or taxonomy registered on the site."
+        )
+    )
 
 
 def search_result_from_wp(data: dict[str, Any], search_type: SearchType) -> SearchResult:

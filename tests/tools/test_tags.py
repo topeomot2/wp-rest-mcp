@@ -1,13 +1,11 @@
-import json
 from typing import Any
 
 import httpx
 import pytest
 import respx
 from mcp import Client
-from mcp_types import CallToolResult, TextContent
 
-from tests.conftest import API_URL, Server
+from tests.conftest import API_URL, Server, error_text, request_body
 from tests.payloads import wp_tag
 
 TAGS = f"{API_URL}/tags"
@@ -21,18 +19,6 @@ TAG_7_RESULT: dict[str, Any] = {
     "count": 3,
     "link": "https://wp.test/tag/python/",
 }
-
-
-def _error_text(result: CallToolResult) -> str:
-    assert result.is_error
-    content = result.content[0]
-    assert isinstance(content, TextContent)
-    return content.text
-
-
-def _body(route: respx.Route) -> dict[str, Any]:
-    body: dict[str, Any] = json.loads(route.calls.last.request.content)
-    return body
 
 
 # --- registration and schema -------------------------------------------------
@@ -251,7 +237,7 @@ async def test_save_tag_without_id_creates(server: Server) -> None:
         )
 
         assert not result.is_error
-        assert _body(route) == {"name": "Rust", "description": "Posts about Rust"}
+        assert request_body(route) == {"name": "Rust", "description": "Posts about Rust"}
         assert result.structured_content is not None
         assert result.structured_content["id"] == 9
 
@@ -264,7 +250,7 @@ async def test_save_tag_with_id_updates_only_given_fields(server: Server) -> Non
         result = await mcp_client.call_tool("save_tag", {"id": 7, "slug": "updates"})
 
         assert not result.is_error
-        assert _body(route) == {"slug": "updates"}
+        assert request_body(route) == {"slug": "updates"}
 
 
 @respx.mock
@@ -274,7 +260,7 @@ async def test_save_tag_create_needs_name(server: Server) -> None:
 
         result = await mcp_client.call_tool("save_tag", {"slug": "python"})
 
-        assert _error_text(result).endswith("Creating a tag needs a name.")
+        assert error_text(result).endswith("Creating a tag needs a name.")
         assert not route.called
 
 
@@ -288,7 +274,7 @@ async def test_save_tag_create_rejects_blank_name(
 
         result = await mcp_client.call_tool("save_tag", arguments)
 
-        assert _error_text(result).endswith("Creating a tag needs a name.")
+        assert error_text(result).endswith("Creating a tag needs a name.")
         assert not route.called
 
 
@@ -299,7 +285,7 @@ async def test_save_tag_update_rejects_blank_name(server: Server) -> None:
 
         result = await mcp_client.call_tool("save_tag", {"id": 7, "name": "  "})
 
-        assert _error_text(result).endswith("A tag name can't be blank.")
+        assert error_text(result).endswith("A tag name can't be blank.")
         assert not route.called
 
 
@@ -307,7 +293,7 @@ async def test_save_tag_update_needs_a_field(server: Server) -> None:
     async with Client(server) as mcp_client:
         result = await mcp_client.call_tool("save_tag", {"id": 7})
 
-        assert _error_text(result).endswith("Nothing to update: pass at least one field to change.")
+        assert error_text(result).endswith("Nothing to update: pass at least one field to change.")
 
 
 @respx.mock
@@ -324,7 +310,7 @@ async def test_save_tag_reports_existing_name_with_its_id(server: Server) -> Non
 
         result = await mcp_client.call_tool("save_tag", {"name": "Python"})
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "Invalid request: A term with the name provided already exists in this taxonomy. "
             "(existing id: 7)"
         )
@@ -340,7 +326,7 @@ async def test_delete_tag_without_force_deletes_nothing(server: Server) -> None:
 
         result = await mcp_client.call_tool("delete_tag", {"id": 7})
 
-        assert "force=true" in _error_text(result)
+        assert "force=true" in error_text(result)
         assert not route.called
 
 
@@ -378,7 +364,7 @@ async def test_tag_tools_report_auth_failure(
 
         result = await mcp_client.call_tool(tool, arguments)
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "Authentication failed: check WP_USERNAME and WP_APP_PASSWORD."
         )
 
@@ -407,7 +393,7 @@ async def test_tag_tools_report_missing_tag(
 
         result = await mcp_client.call_tool(tool, arguments)
 
-        assert _error_text(result).endswith("Not found: Term does not exist.")
+        assert error_text(result).endswith("Not found: Term does not exist.")
 
 
 @respx.mock
@@ -417,6 +403,6 @@ async def test_tag_tools_report_connection_failure(server: Server) -> None:
 
         result = await mcp_client.call_tool("list_tags", {})
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "Could not reach your WordPress site: check WP_URL and that the site is up."
         )

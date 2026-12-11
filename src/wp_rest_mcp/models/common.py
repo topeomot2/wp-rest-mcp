@@ -1,10 +1,13 @@
 """Models and converters shared by every resource."""
 
-from typing import Any, Generic, Literal, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, Literal, Self, TypeVar
 
 from pydantic import BaseModel, Field
 
 from wp_rest_mcp.text import html_to_text
+
+if TYPE_CHECKING:
+    from wp_rest_mcp.client import Page
 
 T = TypeVar("T")
 
@@ -20,6 +23,17 @@ class Paginated(BaseModel, Generic[T]):
     per_page: int = Field(description="Maximum items per page.")
     total: int = Field(description="Total matching items across all pages.")
     total_pages: int = Field(description="Total number of pages.")
+
+    @classmethod
+    def from_page(cls, result: "Page", items: list[T], *, page: int, per_page: int) -> Self:
+        """Wrap converted items with the totals the list response reported."""
+        return cls(
+            items=items,
+            page=page,
+            per_page=per_page,
+            total=result.total,
+            total_pages=result.total_pages,
+        )
 
 
 def rendered_text(data: dict[str, Any], field: str) -> str:

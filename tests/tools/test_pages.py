@@ -1,13 +1,11 @@
-import json
 from typing import Any
 
 import httpx
 import pytest
 import respx
 from mcp import Client
-from mcp_types import CallToolResult, TextContent
 
-from tests.conftest import API_URL, Server
+from tests.conftest import API_URL, Server, error_text, request_body
 from tests.payloads import wp_page
 
 PAGES = f"{API_URL}/pages"
@@ -25,18 +23,6 @@ SUMMARY_12: dict[str, Any] = {
     "parent": 10,
     "menu_order": 2,
 }
-
-
-def _error_text(result: CallToolResult) -> str:
-    assert result.is_error
-    content = result.content[0]
-    assert isinstance(content, TextContent)
-    return content.text
-
-
-def _body(route: respx.Route) -> dict[str, Any]:
-    body: dict[str, Any] = json.loads(route.calls.last.request.content)
-    return body
 
 
 # --- registration and schema -------------------------------------------------
@@ -278,7 +264,7 @@ async def test_save_page_without_id_creates(server: Server) -> None:
             },
         )
 
-        assert _body(route) == {
+        assert request_body(route) == {
             "title": "Team",
             "content": "<p>Body</p>",
             "excerpt": "Who we are",
@@ -297,7 +283,7 @@ async def test_save_page_with_id_updates_only_given_fields(server: Server) -> No
 
         result = await mcp_client.call_tool("save_page", {"id": 12, "template": "page-wide.php"})
 
-        assert _body(route) == {"template": "page-wide.php"}
+        assert request_body(route) == {"template": "page-wide.php"}
         assert result.structured_content is not None
         assert result.structured_content["template"] == "page-wide.php"
 
@@ -313,7 +299,7 @@ async def test_save_page_sends_falsy_values_that_mean_something(server: Server) 
             "save_page", {"id": 12, "parent": 0, "template": "", "menu_order": 0}
         )
 
-        assert _body(route) == {"parent": 0, "template": "", "menu_order": 0}
+        assert request_body(route) == {"parent": 0, "template": "", "menu_order": 0}
 
 
 @respx.mock
@@ -323,7 +309,7 @@ async def test_save_page_create_needs_title_or_content(server: Server) -> None:
 
         result = await mcp_client.call_tool("save_page", {"parent": 10})
 
-        assert _error_text(result).endswith("Creating a page needs a title or content.")
+        assert error_text(result).endswith("Creating a page needs a title or content.")
         assert not route.called
 
 
@@ -334,7 +320,7 @@ async def test_save_page_update_needs_a_field(server: Server) -> None:
 
         result = await mcp_client.call_tool("save_page", {"id": 12})
 
-        assert _error_text(result).endswith("Nothing to update: pass at least one field to change.")
+        assert error_text(result).endswith("Nothing to update: pass at least one field to change.")
         assert not route.called
 
 
@@ -352,7 +338,7 @@ async def test_save_page_reports_invalid_parent(server: Server) -> None:
 
         result = await mcp_client.call_tool("save_page", {"id": 12, "parent": 999})
 
-        assert _error_text(result).endswith("Invalid request: Invalid post parent ID.")
+        assert error_text(result).endswith("Invalid request: Invalid post parent ID.")
 
 
 @respx.mock
@@ -372,7 +358,7 @@ async def test_save_page_reports_unknown_template(server: Server) -> None:
 
         result = await mcp_client.call_tool("save_page", {"id": 12, "template": "nope.php"})
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "Invalid request: Invalid parameter(s): template "
             "(template: template is not one of default, page-wide.php.)"
         )
@@ -426,7 +412,7 @@ async def test_page_tools_report_auth_failure(
 
         result = await mcp_client.call_tool(tool, arguments)
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "Authentication failed: check WP_USERNAME and WP_APP_PASSWORD."
         )
 
@@ -455,7 +441,7 @@ async def test_page_tools_report_missing_page(
 
         result = await mcp_client.call_tool(tool, arguments)
 
-        assert _error_text(result).endswith("Not found: Invalid post ID.")
+        assert error_text(result).endswith("Not found: Invalid post ID.")
 
 
 @respx.mock
@@ -465,6 +451,6 @@ async def test_page_tools_report_connection_failure(server: Server) -> None:
 
         result = await mcp_client.call_tool("list_pages", {})
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "Could not reach your WordPress site: check WP_URL and that the site is up."
         )

@@ -85,10 +85,9 @@ def register(server: MCPServer[AppContext]) -> None:
                 "_fields": _FIELDS,
             },
         )
-        return Paginated[SearchResult](
-            items=[search_result_from_wp(item, type) for item in result.items],
+        return Paginated[SearchResult].from_page(
+            result,
+            [search_result_from_wp(item, type) for item in result.items],
             page=page,
             per_page=per_page,
-            total=result.total,
-            total_pages=result.total_pages,
         )

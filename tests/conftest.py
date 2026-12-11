@@ -1,7 +1,11 @@
+import json
 from collections.abc import AsyncIterator
+from typing import Any
 
 import pytest
+import respx
 from mcp.server import MCPServer
+from mcp_types import CallToolResult, TextContent
 
 from wp_rest_mcp.client import WordPressClient
 from wp_rest_mcp.context import AppContext
@@ -39,3 +43,17 @@ def server(settings: Settings) -> Server:
     enter and exit the client's task group in different tasks.
     """
     return create_server(settings)
+
+
+def error_text(result: CallToolResult) -> str:
+    """The text of a tool error result; fails the test if the call succeeded."""
+    assert result.is_error
+    content = result.content[0]
+    assert isinstance(content, TextContent)
+    return content.text
+
+
+def request_body(route: respx.Route) -> dict[str, Any]:
+    """The JSON body of the last request the route received."""
+    body: dict[str, Any] = json.loads(route.calls.last.request.content)
+    return body

@@ -112,12 +112,8 @@ def register(server: MCPServer[AppContext]) -> None:
                 "_fields": ",".join(SUMMARY_FIELDS),
             },
         )
-        return Paginated[MediaSummary](
-            items=[summary_from_wp(item) for item in result.items],
-            page=page,
-            per_page=per_page,
-            total=result.total,
-            total_pages=result.total_pages,
+        return Paginated[MediaSummary].from_page(
+            result, [summary_from_wp(item) for item in result.items], page=page, per_page=per_page
         )
 
     @server.tool(annotations=ToolAnnotations(read_only_hint=True))
