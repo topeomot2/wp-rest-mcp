@@ -56,6 +56,11 @@ def register(server: MCPServer[AppContext]) -> None:
         link, parent id) plus total and total_pages, so you can request further pages.
         Use include to turn the category ids from list_posts or get_post into names.
         """
+        if include == []:
+            # WordPress treats an empty include as no filter and returns everything.
+            return Paginated[Category](
+                items=[], page=page, per_page=per_page, total=0, total_pages=0
+            )
         result = await get_client(ctx).get_page(
             "/categories",
             params={

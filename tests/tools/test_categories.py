@@ -187,6 +187,23 @@ async def test_list_categories_parent_zero_lists_top_level(server: Server) -> No
 
 
 @respx.mock
+async def test_list_categories_empty_include_returns_nothing(server: Server) -> None:
+    async with Client(server) as mcp_client:
+        route = respx.get(CATEGORIES).respond(json=[wp_category()])
+
+        result = await mcp_client.call_tool("list_categories", {"include": []})
+
+        assert not route.called
+        assert result.structured_content == {
+            "items": [],
+            "page": 1,
+            "per_page": 10,
+            "total": 0,
+            "total_pages": 0,
+        }
+
+
+@respx.mock
 async def test_list_categories_pagination(server: Server) -> None:
     async with Client(server) as mcp_client:
         route = respx.get(CATEGORIES).respond(
