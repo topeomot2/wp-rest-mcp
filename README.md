@@ -2,7 +2,7 @@
 
 A local [Model Context Protocol](https://modelcontextprotocol.io) server for the WordPress REST API.
 
-> Status: early. Posts, pages and media are supported; categories, tags, search and `users/me` are next.
+> Status: early. Posts, pages, media and categories are supported; tags, search and `users/me` are next.
 
 ## Configuration
 
@@ -32,6 +32,10 @@ Create an Application Password in wp-admin under **Users → Profile → Applica
 | `get_page`    | Get one page by id, with its template and parent. `content_format` works as in `get_post`. |
 | `save_page`   | Create a page, or update one when `id` is given. Supports `excerpt`, `parent`, `menu_order` and `template`. Only the fields you pass are sent. |
 | `delete_page` | Move a page to the trash. Pass `force=true` to delete it permanently; child pages move up to its parent. |
+| `list_categories` | List categories with search and filters (`parent` with `0` for top level, `post`, `include` ids, `hide_empty`), sorting and pagination. Returns id, name, slug, description, post count, link and parent, plus `total` and `total_pages`. |
+| `get_category` | Get one category by id. |
+| `save_category` | Create a category (needs `name`), or update one when `id` is given. Only the fields you pass are sent. A duplicate name returns the existing category's id. |
+| `delete_category` | Delete a category permanently. Categories have no trash, so it requires `force=true`; posts left without a category move to the default category. |
 | `list_media`  | List the media library with search and filters (`media_type`, `mime_type`, `parent` post with `0` for unattached, author, date range), sorting and pagination. Returns compact summaries (with `source_url`, and width and height for images) plus `total` and `total_pages`. |
 | `get_media`   | Get one media item by id, with caption, description, file size and every generated image size. |
 | `upload_media` | Upload a file from this computer by absolute path, with optional `title`, `alt_text`, `caption`, `description` and `post` to attach it to. Use the returned id as `featured_media` in `save_post` or `save_page`. |

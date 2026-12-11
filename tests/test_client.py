@@ -159,6 +159,26 @@ async def test_400_includes_param_details(wp_client: WordPressClient) -> None:
 
 
 @respx.mock
+async def test_400_term_exists_includes_existing_id(wp_client: WordPressClient) -> None:
+    respx.post(f"{API_URL}/categories").respond(
+        400,
+        json={
+            "code": "term_exists",
+            "message": "A term with the name provided already exists with this parent.",
+            "data": {"status": 400, "term_id": 3},
+        },
+    )
+
+    with pytest.raises(ToolError) as exc_info:
+        await wp_client.post("/categories", json={"name": "News"})
+
+    assert str(exc_info.value) == (
+        "Invalid request: A term with the name provided already exists with this parent. "
+        "(existing id: 3)"
+    )
+
+
+@respx.mock
 async def test_connection_error(wp_client: WordPressClient) -> None:
     respx.get(f"{API_URL}/posts").mock(side_effect=httpx.ConnectError("refused"))
 

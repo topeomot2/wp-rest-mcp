@@ -3,11 +3,12 @@
 from mcp.server import MCPServer
 
 from wp_rest_mcp.context import AppContext
-from wp_rest_mcp.tools import media, pages, posts
+from wp_rest_mcp.tools import categories, media, pages, posts
 
 
 def register_all(server: MCPServer[AppContext]) -> None:
     """Register every resource's tools on the server."""
     posts.register(server)
     pages.register(server)
+    categories.register(server)
     media.register(server)
