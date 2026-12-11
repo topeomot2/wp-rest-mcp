@@ -53,9 +53,11 @@ tests/             # mirrors src/: test_client.py, test_text.py, tools/test_page
   payloads.py      # realistic WordPress JSON builders, e.g. wp_post(**overrides), wp_page(**overrides), wp_media(**overrides)
 docs/README_TEMPLATE.md      # required README structure; read before editing README.md
 scripts/setup-wordpress.sh   # installs + seeds the local Docker site, writes .env
+scripts/install-mcp-publisher.sh  # pinned, cosign-verified mcp-publisher for CI and releases
+server.json        # MCP Registry listing (io.github.topeomot2/wp-rest-mcp); version must match pyproject.toml
 .github/workflows/
-  ci.yml           # ruff, pyright, pytest on Python 3.11-3.13; also called by release.yml
-  release.yml      # on a v* tag: checks, build, TestPyPI, PyPI (final versions only), GitHub Release
+  ci.yml           # ruff, pyright, pytest on Python 3.11-3.13, server.json validation; also called by release.yml
+  release.yml      # on a v* tag: checks, build, TestPyPI, PyPI + MCP Registry (final versions only), GitHub Release
 .github/pull_request_template.md
 CHANGELOG.md       # Keep a Changelog; release notes come from here
 docker-compose.yml # local WordPress + MariaDB + wpcli (profile "tools")
@@ -142,15 +144,17 @@ make wp-reset   # stop and delete all data (volumes)
 
 ## Releasing
 
-Releases are published to PyPI by `.github/workflows/release.yml` with trusted publishing (no API tokens). The `testpypi` and `pypi` GitHub environments and the matching trusted publishers on TestPyPI and PyPI must exist; `pypi` requires a manual approval.
+Releases are published to PyPI by `.github/workflows/release.yml` with trusted publishing (no API tokens). The `testpypi` and `pypi` GitHub environments and the matching trusted publishers on TestPyPI and PyPI must exist; `pypi` requires a manual approval. Final versions are then listed on the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.topeomot2/wp-rest-mcp`, logging in with GitHub OIDC (no secret).
 
-1. On a branch, bump the version with `uv version --bump patch|minor|major` (or `uv version X.Y.Z`), which also updates `uv.lock`.
+1. On a branch, bump the version with `uv version --bump patch|minor|major` (or `uv version X.Y.Z`), which also updates `uv.lock`. Set the same version in both `version` fields of `server.json`; `tests/test_server_json.py` fails until they match.
 2. In `CHANGELOG.md`, move the `Unreleased` entries into a new `## [X.Y.Z] - YYYY-MM-DD` section and update the compare links at the bottom.
 3. Open a PR, get the checks green and merge it.
 4. Tag the merge commit on `main` and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. The tag must equal `v` + the project version, or the build fails.
-5. The workflow runs the checks, builds and smoke-tests the package, publishes to TestPyPI, then waits for approval of the `pypi` deployment in the Actions run. After approval it publishes to PyPI and creates the GitHub Release with the CHANGELOG section as notes.
+5. The workflow runs the checks, builds and smoke-tests the package, publishes to TestPyPI, then waits for approval of the `pypi` deployment in the Actions run. After approval it publishes to PyPI, publishes `server.json` to the MCP Registry and creates the GitHub Release with the CHANGELOG section as notes.
 
-Pre-release tags (`vX.Y.ZrcN`, `aN`, `bN`, `.devN`) go to TestPyPI only and create a GitHub pre-release; they use the CHANGELOG section of `X.Y.Z`, so add that section before tagging. A version number can only be uploaded once to each index, so fix a broken release with a new version.
+Pre-release tags (`vX.Y.ZrcN`, `aN`, `bN`, `.devN`) go to TestPyPI only and create a GitHub pre-release; they use the CHANGELOG section of `X.Y.Z`, so add that section before tagging. A version number can only be uploaded once to each index, and a registry version's metadata can't be changed after it is published, so fix a broken release (or a wrong `server.json`) with a new version. If only the registry job fails, re-run that job.
+
+`server.json` lists the settings clients should ask for. When a `WP_*` setting is added, renamed or gets a new default, update its `environmentVariables` entry too. To move to a newer `mcp-publisher`, change `MCP_PUBLISHER_VERSION` in `scripts/install-mcp-publisher.sh` to a release tag.
 
 Agents never create or push tags, bump versions for release or approve deployments unless the user asks for that step.
 

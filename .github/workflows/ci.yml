@@ -48,3 +48,21 @@ jobs:
 
       - name: Pytest
         run: uv run pytest
+
+  server-json:
+    name: Validate server.json
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Install mcp-publisher
+        run: scripts/install-mcp-publisher.sh
+
+      - name: Validate server.json against the registry schema
+        run: ./mcp-publisher validate server.json

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.topeomot2/wp-rest-mcp",
+  "title": "WordPress REST",
+  "description": "Manage WordPress posts, pages, media, categories, tags and users through the REST API",
+  "repository": {
+    "url": "https://github.com/topeomot2/wp-rest-mcp",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "wp-rest-mcp",
+      "version": "0.1.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "WP_URL",
+          "description": "Site URL, e.g. https://example.com",
+          "isRequired": true
+        },
+        {
+          "name": "WP_USERNAME",
+          "description": "WordPress user the server acts as",
+          "isRequired": true
+        },
+        {
+          "name": "WP_APP_PASSWORD",
+          "description": "Application Password for that user",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "WP_TIMEOUT",
+          "description": "HTTP timeout in seconds",
+          "format": "number",
+          "default": "30"
+        },
+        {
+          "name": "WP_UPLOAD_TIMEOUT",
+          "description": "HTTP timeout for upload_media, in seconds",
+          "format": "number",
+          "default": "300"
+        },
+        {
+          "name": "WP_MAX_UPLOAD_MB",
+          "description": "Largest file upload_media will send, in MB",
+          "format": "number",
+          "default": "50"
+        },
+        {
+          "name": "WP_UPLOAD_DIRS",
+          "description": "Folders upload_media may read from, separated like PATH. Unset allows any folder."
+        }
+      ]
+    }
+  ]
+}

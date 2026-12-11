@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `server.json` for listing the server on the MCP Registry as `io.github.topeomot2/wp-rest-mcp`,
+  with its required and optional `WP_*` settings.
+- The release workflow publishes each final version to the MCP Registry after PyPI, using
+  GitHub OIDC. CI validates `server.json` against the registry schema.
+
 ## [0.1.0] - 2026-12-11
 
 First release on PyPI. Covers the core WordPress content endpoints: posts, pages, media,

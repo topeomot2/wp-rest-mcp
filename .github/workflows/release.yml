@@ -2,7 +2,7 @@ name: Release
 
 # Push a tag vX.Y.Z (or vX.Y.ZrcN) on main to release. Every tag goes to TestPyPI;
 # only final versions (no pre-release suffix) go on to PyPI, after approval of the
-# `pypi` environment. See "Releasing" in AGENTS.md.
+# `pypi` environment, and then to the MCP Registry. See "Releasing" in AGENTS.md.
 
 on:
   push:
@@ -122,6 +122,44 @@ jobs:
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  publish-registry:
+    name: Publish to the MCP Registry
+    needs: [build, publish-pypi]
+    # publish-pypi only runs for final versions, after approval of the `pypi` environment.
+    # The registry checks the mcp-name marker on pypi.org, so this has to come after it.
+    if: needs.build.outputs.prerelease == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC login to the registry
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Install mcp-publisher
+        run: scripts/install-mcp-publisher.sh
+
+      - name: Log in with GitHub OIDC
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish server.json
+        run: |
+          # PyPI can take a moment to serve a new version; retry before giving up.
+          for attempt in 1 2 3 4 5; do
+            if ./mcp-publisher publish server.json; then
+              exit 0
+            fi
+            echo "Publish attempt $attempt failed; retrying in 30 seconds"
+            sleep 30
+          done
+          echo "::error::Could not publish server.json to the MCP Registry"
+          exit 1
 
   github-release:
     name: GitHub Release
