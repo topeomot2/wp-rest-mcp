@@ -2,7 +2,7 @@
 
 A local [Model Context Protocol](https://modelcontextprotocol.io) server for the WordPress REST API.
 
-> Status: early. Posts, pages, media and categories are supported; tags, search and `users/me` are next.
+> Status: early. Posts, pages, media, categories and `users/me` are supported; tags and search are next.
 
 ## Configuration
 
@@ -41,6 +41,7 @@ Create an Application Password in wp-admin under **Users → Profile → Applica
 | `upload_media` | Upload a file from this computer by absolute path, with optional `title`, `alt_text`, `caption`, `description` and `post` to attach it to. Use the returned id as `featured_media` in `save_post` or `save_page`. |
 | `update_media` | Update a media item's title, alt text, caption, description, attached post or slug. Only the fields you pass are sent. |
 | `delete_media` | Delete a media item and its file. WordPress has no trash for media, so this always needs `force=true` and is permanent. |
+| `get_current_user` | Get the user the credentials sign in as: id, username, display name, email, roles and granted content capabilities (e.g. `publish_posts`, `upload_files`). Use the id as `author` in `list_posts`; also a quick connection and credentials check. |
 
 `upload_media` only sends media files (images, audio, video, PDF and office documents), and refuses hidden files and anything inside a hidden folder such as `~/.ssh`. Dot folders above your home folder or above a `WP_UPLOAD_DIRS` entry are fine. Set `WP_UPLOAD_DIRS` to limit uploads to the folders you choose.
 

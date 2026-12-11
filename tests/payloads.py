@@ -128,3 +128,48 @@ def wp_pdf(**overrides: Any) -> dict[str, Any]:
             **overrides,
         }
     )
+
+
+def wp_user_me(**overrides: Any) -> dict[str, Any]:
+    """The signed-in admin as GET /wp/v2/users/me?context=edit returns it."""
+    user: dict[str, Any] = {
+        "id": 1,
+        "username": "admin",
+        "name": "Site Admin",
+        "first_name": "Site",
+        "last_name": "Admin",
+        "email": "admin@example.com",
+        "url": "",
+        "description": "<p>Runs the site &amp; writes the news.</p>",
+        "link": "https://wp.test/author/admin/",
+        "locale": "en_US",
+        "nickname": "admin",
+        "slug": "admin",
+        "roles": ["administrator"],
+        "registered_date": "2026-12-10T22:13:35+00:00",
+        "capabilities": {
+            "switch_themes": True,
+            "manage_categories": True,
+            "upload_files": True,
+            "edit_pages": True,
+            "publish_pages": True,
+            "edit_others_pages": True,
+            "delete_pages": True,
+            "edit_posts": True,
+            "edit_others_posts": True,
+            "edit_published_posts": True,
+            "publish_posts": True,
+            "delete_posts": True,
+            "delete_published_posts": False,
+            "manage_options": True,
+            "level_10": True,
+            "level_0": True,
+            "unfiltered_upload": False,
+            "administrator": True,
+        },
+        "extra_capabilities": {"administrator": True},
+        "avatar_urls": {"96": "https://secure.gravatar.com/avatar/x?s=96"},
+        "meta": {"persisted_preferences": []},
+    }
+    user.update(overrides)
+    return user

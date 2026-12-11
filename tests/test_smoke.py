@@ -18,6 +18,7 @@ async def test_server_lists_all_tools(settings: Settings) -> None:
         "delete_page",
         "delete_post",
         "get_category",
+        "get_current_user",
         "get_media",
         "get_page",
         "get_post",

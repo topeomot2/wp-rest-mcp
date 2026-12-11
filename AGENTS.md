@@ -33,12 +33,14 @@ src/wp_rest_mcp/
     pages.py
     categories.py
     media.py
+    users.py       # CurrentUser, curated CAPABILITIES
   tools/           # one module per resource, each with register(server)
     __init__.py    # register_all(server) calls every resource's register()
     posts.py       # list_posts, get_post, save_post, delete_post
     pages.py       # list_pages, get_page, save_page, delete_page
     categories.py  # list_categories, get_category, save_category, delete_category
     media.py       # list_media, get_media, upload_media, update_media, delete_media
+    users.py       # get_current_user (users/me)
   __main__.py      # python -m wp_rest_mcp
   py.typed
 tests/             # mirrors src/: test_client.py, test_text.py, tools/test_pages.py, ...
