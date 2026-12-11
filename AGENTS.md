@@ -27,12 +27,15 @@ src/wp_rest_mcp/
   text.py          # html_to_text() for rendered titles, excerpts and content
   models/          # one module per resource: compact pydantic results + from-WP converters
     common.py      # Paginated[T] + shared converters (rendered_text, content_text, deleted_fields)
+    terms.py       # Term + converters shared by categories and tags
     posts.py
     pages.py
+    categories.py
   tools/           # one module per resource, each with register(server)
     __init__.py    # register_all(server) calls every resource's register()
     posts.py       # list_posts, get_post, save_post, delete_post
     pages.py       # list_pages, get_page, save_page, delete_page
+    categories.py  # list_categories, get_category, save_category, delete_category
   __main__.py      # python -m wp_rest_mcp
   py.typed
 tests/             # mirrors src/: test_client.py, test_text.py, tools/test_pages.py, ...
@@ -93,6 +96,7 @@ make wp-reset   # stop and delete all data (volumes)
 - Names are `snake_case` and descriptive. Descriptions say what the tool does, the important parameters, and what it returns, written for an LLM reader.
 - Annotate every tool with `ToolAnnotations`. Read-only tools set `read_only_hint=True`. Tools that write must set `destructive_hint` explicitly: `True` if they can overwrite, replace or remove existing data (updates and deletes count, even when they only trash an item), and `False` only for purely additive writes. Set `idempotent_hint=False` when repeating a call has extra effects (e.g. creates a second item). `tests/tools/test_annotations.py` fails for any tool that leaves this out, and each resource's tests check its expected hints. There must be a test for every destructive tool that validates that `destructive_hint` is `True`.
 - Deletes move items to the trash by default. Permanent deletion only when `force=True` is passed explicitly, and say so in the description.
+- Terms (categories, tags) have no trash in WordPress. Their delete tools refuse unless `force=True` is passed, without calling WordPress.
 - List tools paginate: accept `page` and `per_page` (default 10, max 100), and return the total counts from `X-WP-Total` / `X-WP-TotalPages`.
 - Return compact results: pick the useful fields (use `_fields` where possible), not the raw WordPress payload. Return rendered titles and excerpts as plain text.
 

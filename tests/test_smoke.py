@@ -10,12 +10,16 @@ async def test_server_lists_all_tools(settings: Settings) -> None:
     async with Client(create_server(settings)) as client:
         result = await client.list_tools()
     assert sorted(tool.name for tool in result.tools) == [
+        "delete_category",
         "delete_page",
         "delete_post",
+        "get_category",
         "get_page",
         "get_post",
+        "list_categories",
         "list_pages",
         "list_posts",
+        "save_category",
         "save_page",
         "save_post",
     ]

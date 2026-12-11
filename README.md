@@ -2,7 +2,7 @@
 
 A local [Model Context Protocol](https://modelcontextprotocol.io) server for the WordPress REST API.
 
-> Status: early. Posts and pages are supported; media, categories, tags, search and `users/me` are next.
+> Status: early. Posts, pages and categories are supported; media, tags, search and `users/me` are next.
 
 ## Configuration
 
@@ -29,6 +29,10 @@ Create an Application Password in wp-admin under **Users → Profile → Applica
 | `get_page`    | Get one page by id, with its template and parent. `content_format` works as in `get_post`. |
 | `save_page`   | Create a page, or update one when `id` is given. Supports `excerpt`, `parent`, `menu_order` and `template`. Only the fields you pass are sent. |
 | `delete_page` | Move a page to the trash. Pass `force=true` to delete it permanently; child pages move up to its parent. |
+| `list_categories` | List categories with search and filters (`parent` with `0` for top level, `post`, `include` ids, `hide_empty`), sorting and pagination. Returns id, name, slug, description, post count, link and parent, plus `total` and `total_pages`. |
+| `get_category` | Get one category by id. |
+| `save_category` | Create a category (needs `name`), or update one when `id` is given. Only the fields you pass are sent. A duplicate name returns the existing category's id. |
+| `delete_category` | Delete a category permanently. Categories have no trash, so it requires `force=true`; posts left without a category move to the default category. |
 
 Errors come back as short messages, e.g. "Authentication failed: check WP_USERNAME and WP_APP_PASSWORD."
 

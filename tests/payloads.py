@@ -50,3 +50,20 @@ def wp_page(**overrides: Any) -> dict[str, Any]:
     }
     page.update(overrides)
     return page
+
+
+def wp_category(**overrides: Any) -> dict[str, Any]:
+    """A category as GET /wp/v2/categories/{id} returns it (view context)."""
+    category: dict[str, Any] = {
+        "id": 3,
+        "count": 2,
+        "description": "<p>Company &amp; product news</p>",
+        "link": "https://wp.test/category/news/",
+        "name": "News &amp; Events",
+        "slug": "news",
+        "taxonomy": "category",
+        "parent": 0,
+        "meta": [],
+    }
+    category.update(overrides)
+    return category

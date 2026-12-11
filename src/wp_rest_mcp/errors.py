@@ -27,6 +27,17 @@ def _param_details(body: dict[str, Any]) -> str:
     return " (" + "; ".join(f"{name}: {detail}" for name, detail in items) + ")"
 
 
+def _existing_term(body: dict[str, Any]) -> str:
+    """For ``term_exists``, the id of the term that already has the name."""
+    if body.get("code") != "term_exists":
+        return ""
+    data = body.get("data")
+    if not isinstance(data, dict):
+        return ""
+    term_id = cast("dict[str, Any]", data).get("term_id")
+    return f" (existing id: {term_id})" if isinstance(term_id, int) else ""
+
+
 def error_for_response(response: httpx.Response) -> ToolError:
     """Build the ToolError for a non-2xx WordPress response."""
     status = response.status_code
@@ -44,7 +55,7 @@ def error_for_response(response: httpx.Response) -> ToolError:
     if status == 404:
         return ToolError(f"Not found: {message}")
     if status == 400:
-        details = _param_details(body) if body else ""
+        details = (_param_details(body) + _existing_term(body)) if body else ""
         return ToolError(f"Invalid request: {message}{details}")
     return ToolError(f"WordPress returned HTTP {status}: {message}")
 
