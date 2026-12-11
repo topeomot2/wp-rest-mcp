@@ -32,6 +32,7 @@ async def test_server_lists_all_tools(settings: Settings) -> None:
         "save_page",
         "save_post",
         "save_tag",
+        "search_site",
         "update_media",
         "upload_media",
     ]
