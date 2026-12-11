@@ -69,6 +69,22 @@ def wp_category(**overrides: Any) -> dict[str, Any]:
     return category
 
 
+def wp_tag(**overrides: Any) -> dict[str, Any]:
+    """A tag as GET /wp/v2/tags/{id} returns it (view context)."""
+    tag: dict[str, Any] = {
+        "id": 7,
+        "count": 3,
+        "description": "Posts about <em>Python</em> &amp; tooling",
+        "link": "https://wp.test/tag/python/",
+        "name": "Python &amp; Tools",
+        "slug": "python",
+        "taxonomy": "post_tag",
+        "meta": [],
+    }
+    tag.update(overrides)
+    return tag
+
+
 def wp_media(**overrides: Any) -> dict[str, Any]:
     """An image as GET /wp/v2/media/{id} returns it (view context)."""
     media: dict[str, Any] = {
@@ -128,6 +144,44 @@ def wp_pdf(**overrides: Any) -> dict[str, Any]:
             **overrides,
         }
     )
+
+
+def wp_search_result(**overrides: Any) -> dict[str, Any]:
+    """A hit as GET /wp/v2/search returns it, links included."""
+    result: dict[str, Any] = {
+        "id": 42,
+        "title": "Hello &#8220;World&#8221;",
+        "url": "https://wp.test/2026/01/15/hello-world/",
+        "type": "post",
+        "subtype": "post",
+        "_links": {
+            "self": [{"embeddable": True, "href": "https://wp.test/wp-json/wp/v2/posts/42"}],
+            "about": [{"href": "https://wp.test/wp-json/wp/v2/types/post"}],
+            "collection": [{"href": "https://wp.test/wp-json/wp/v2/search"}],
+        },
+    }
+    result.update(overrides)
+    return result
+
+
+def wp_term_search_result(**overrides: Any) -> dict[str, Any]:
+    """A term hit from GET /wp/v2/search?type=term.
+
+    WordPress puts the taxonomy in ``type`` and sends no ``subtype`` for terms.
+    """
+    result: dict[str, Any] = {
+        "id": 3,
+        "title": "News &amp; Events",
+        "url": "https://wp.test/category/news/",
+        "type": "category",
+        "_links": {
+            "self": [{"embeddable": True, "href": "https://wp.test/wp-json/wp/v2/categories/3"}],
+            "about": [{"href": "https://wp.test/wp-json/wp/v2/taxonomies/category"}],
+            "collection": [{"href": "https://wp.test/wp-json/wp/v2/search"}],
+        },
+    }
+    result.update(overrides)
+    return result
 
 
 def wp_user_me(**overrides: Any) -> dict[str, Any]:

@@ -3,7 +3,7 @@
 from mcp.server import MCPServer
 
 from wp_rest_mcp.context import AppContext
-from wp_rest_mcp.tools import categories, media, pages, posts, users
+from wp_rest_mcp.tools import categories, media, pages, posts, search, tags, users
 
 
 def register_all(server: MCPServer[AppContext]) -> None:
@@ -11,5 +11,7 @@ def register_all(server: MCPServer[AppContext]) -> None:
     posts.register(server)
     pages.register(server)
     categories.register(server)
+    tags.register(server)
     media.register(server)
+    search.register(server)
     users.register(server)
