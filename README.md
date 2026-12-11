@@ -6,59 +6,71 @@
 [![Python versions](https://img.shields.io/pypi/pyversions/wp-rest-mcp)](https://pypi.org/project/wp-rest-mcp/)
 [![CI](https://github.com/topeomot2/wp-rest-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/topeomot2/wp-rest-mcp/actions/workflows/ci.yml)
 
-A local [Model Context Protocol](https://modelcontextprotocol.io) server for the WordPress REST API.
+## Overview
 
-> Status: alpha. 23 tools cover posts, pages, media (including uploads), categories, tags, site search and the signed-in user.
+wp-rest-mcp is a [Model Context Protocol](https://modelcontextprotocol.io) server that lets an AI assistant work with a WordPress site through the WordPress REST API. It runs on your computer over stdio, signs in as one WordPress user with an Application Password, and gives the assistant 23 tools for posts, pages, media (including uploads), categories, tags, site search and the signed-in user.
 
-## Install
+Status: alpha. Tool names and inputs may still change before 1.0.
 
-The server runs on your computer and talks to your site over its REST API. The easiest way to run it is with [uv](https://docs.astral.sh/uv/getting-started/installation/):
+## Requirements
 
-```bash
-# macOS and Linux
-curl -LsSf https://astral.sh/uv/install.sh | sh
-# Windows (PowerShell)
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-```
+- **uv**, to run the server with `uvx` ([install uv](https://docs.astral.sh/uv/getting-started/installation/)). uv fetches Python 3.11 or newer for you if you don't have it. `pipx` or `pip` work too (see [Quick start](https://github.com/topeomot2/wp-rest-mcp#quick-start)).
+- **A WordPress site, version 5.6 or newer**, with the REST API reachable at `https://your-site/wp-json/`. Self-hosted WordPress and WordPress.com plans that allow plugins both work, as long as Application Passwords are not turned off by a security plugin or host.
+- **HTTPS.** WordPress only accepts Application Passwords over HTTPS, except on sites set up as local development sites.
+- **A WordPress user** for the server to act as, and an **Application Password** for that user. This is a separate password WordPress generates for apps, not the user's login password.
+- **An MCP client**, such as Claude Desktop, Claude Code, Cursor, VS Code or Codex.
 
-Then `uvx` downloads and runs the latest release, with no separate install step. MCP clients start it for you (see [Client setup](https://github.com/topeomot2/wp-rest-mcp#client-setup)); to try it by hand:
+## Quick start
 
-```bash
-uvx wp-rest-mcp --version
-```
+1. Install uv:
 
-Other ways to run it:
+   ```bash
+   # macOS and Linux
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   # Windows (PowerShell)
+   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+   ```
 
-- `pipx run wp-rest-mcp`
-- `pip install wp-rest-mcp`, then run `wp-rest-mcp`
-- Pin a version: `uvx wp-rest-mcp@0.1.0`
-- Upgrade to the newest release: `uvx wp-rest-mcp@latest` (uvx otherwise reuses the version it has cached)
+2. Create an Application Password. In wp-admin, go to **Users → Profile → Application Passwords**, enter a name such as `wp-rest-mcp`, and click **Add New Application Password**. Copy the password it shows (it looks like `abcd EFGH 1234 ijkl MNOP 5678`); WordPress shows it only once.
 
-It needs Python 3.11 or newer; uv installs a suitable Python for you if needed.
+3. Check that the credentials work before you configure a client:
 
-## Configuration
+   ```bash
+   curl -u "your-username:abcd EFGH 1234 ijkl MNOP 5678" \
+     "https://example.com/wp-json/wp/v2/users/me?context=edit"
+   ```
 
-Set these environment variables (or put them in a `.env` file in the working directory):
+   A JSON object with your user's `id` and `roles` means you're ready. An error here will also be an error in the server; see [Troubleshooting](https://github.com/topeomot2/wp-rest-mcp#troubleshooting).
 
-| Variable          | Description                                                     |
-| ----------------- | --------------------------------------------------------------- |
-| `WP_URL`          | Your site URL, e.g. `https://example.com`                       |
-| `WP_USERNAME`     | The WordPress user the server acts as                           |
-| `WP_APP_PASSWORD` | An [Application Password](https://make.wordpress.org/core/2020/11/05/application-passwords-integration-guide/) for that user |
-| `WP_TIMEOUT`      | Optional HTTP timeout in seconds (default `30`)                 |
-| `WP_UPLOAD_TIMEOUT` | Optional HTTP timeout for `upload_media`, in seconds (default `300`). WordPress resizes images before it answers, so large uploads take longer. |
-| `WP_MAX_UPLOAD_MB` | Optional largest file `upload_media` will send, in MB (default `50`). The site's own upload limit still applies. |
-| `WP_UPLOAD_DIRS`  | Optional folders `upload_media` may read from, separated like `PATH` (`:` on macOS and Linux, `;` on Windows). Unset allows any folder. |
+4. Check that the server runs:
 
-Create an Application Password in wp-admin under **Users → Profile → Application Passwords**.
+   ```bash
+   uvx wp-rest-mcp --version
+   ```
 
-## Client setup
+5. Add the server to your client using [Client configuration](https://github.com/topeomot2/wp-rest-mcp#client-configuration), restart the client, and ask the assistant: *"Who am I signed in as on WordPress?"* It should call `get_current_user` and answer with your username and roles.
 
-Every client starts the server with `uvx wp-rest-mcp` and passes the settings from [Configuration](https://github.com/topeomot2/wp-rest-mcp#configuration) as environment variables. Replace the example values with your own.
+Other ways to run it: `pipx run wp-rest-mcp`, or `pip install wp-rest-mcp` and then `wp-rest-mcp`. `uvx` reuses the version it has cached, so use `uvx wp-rest-mcp@latest` to upgrade, or `uvx wp-rest-mcp@0.1.0` to pin a version.
+
+## Client configuration
+
+Every client starts the server with `uvx wp-rest-mcp` and passes these settings as environment variables. The server also reads a `.env` file in its working directory.
+
+| Variable            | Required | Description |
+| ------------------- | -------- | ----------- |
+| `WP_URL`            | Yes      | Your site's address, e.g. `https://example.com` |
+| `WP_USERNAME`       | Yes      | The WordPress user the server acts as |
+| `WP_APP_PASSWORD`   | Yes      | An [Application Password](https://make.wordpress.org/core/2020/11/05/application-passwords-integration-guide/) for that user, not the login password |
+| `WP_TIMEOUT`        | No       | HTTP timeout in seconds (default `30`) |
+| `WP_UPLOAD_TIMEOUT` | No       | HTTP timeout for `upload_media`, in seconds (default `300`). WordPress resizes images before it answers, so large uploads take longer. |
+| `WP_MAX_UPLOAD_MB`  | No       | Largest file `upload_media` will send, in MB (default `50`). The site's own upload limit still applies. |
+| `WP_UPLOAD_DIRS`    | No       | Folders `upload_media` may read from, separated like `PATH` (`:` on macOS and Linux, `;` on Windows). Unset allows any folder. |
+
+The examples below name the server `wordpress`. Replace the example values with your own.
 
 ### Claude Desktop
 
-Edit the config file (Settings → Developer → Edit Config):
+Open the config file from **Settings → Developer → Edit Config**:
 
 - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
 - Windows: `%APPDATA%\Claude\claude_desktop_config.json`
@@ -79,7 +91,7 @@ Edit the config file (Settings → Developer → Edit Config):
 }
 ```
 
-Restart Claude Desktop completely after saving.
+Quit and reopen Claude Desktop completely after saving.
 
 ### Claude Code
 
@@ -134,12 +146,29 @@ Add it to `.mcp.json` in the root of your workspace. `${WP_APP_PASSWORD}` reads 
 }
 ```
 
-## Security
+### Codex
 
-- The server can do anything the WordPress user can do, including editing and deleting content. Use a dedicated user with the lowest role that covers your work (for example Author or Editor rather than Administrator).
-- Use an Application Password, never the account's login password. Give it a name you will recognise, and revoke it under **Users → Profile → Application Passwords** when you stop using it or if it may have leaked.
-- Use HTTPS. Application Passwords are sent with every request, and WordPress only allows them over plain http on local development sites.
-- Keep config files that hold the password out of version control.
+Add it from the command line:
+
+```bash
+codex mcp add wordpress \
+  --env WP_URL=https://example.com \
+  --env WP_USERNAME=your-username \
+  --env "WP_APP_PASSWORD=xxxx xxxx xxxx xxxx xxxx xxxx" \
+  -- uvx wp-rest-mcp
+```
+
+Or add it to `~/.codex/config.toml`. `env_vars` forwards `WP_APP_PASSWORD` from your environment, so it isn't stored in the file:
+
+```toml
+[mcp_servers.wordpress]
+command = "uvx"
+args = ["wp-rest-mcp"]
+env = { WP_URL = "https://example.com", WP_USERNAME = "your-username" }
+env_vars = ["WP_APP_PASSWORD"]
+```
+
+Check it with `codex mcp list`, or `/mcp` inside Codex.
 
 ## Tools
 
@@ -153,6 +182,11 @@ Add it to `.mcp.json` in the root of your workspace. `${WP_APP_PASSWORD}` reads 
 | `get_page`    | Get one page by id, with its template and parent. `content_format` works as in `get_post`. |
 | `save_page`   | Create a page, or update one when `id` is given. Supports `excerpt`, `parent`, `menu_order` and `template`. Only the fields you pass are sent. |
 | `delete_page` | Move a page to the trash. Pass `force=true` to delete it permanently; child pages move up to its parent. |
+| `list_media`  | List the media library with search and filters (`media_type`, `mime_type`, `parent` post with `0` for unattached, author, date range), sorting and pagination. Returns compact summaries (with `source_url`, and width and height for images) plus `total` and `total_pages`. |
+| `get_media`   | Get one media item by id, with caption, description, file size and every generated image size. |
+| `upload_media` | Upload a file from this computer by absolute path, with optional `title`, `alt_text`, `caption`, `description` and `post` to attach it to. Use the returned id as `featured_media` in `save_post` or `save_page`. |
+| `update_media` | Update a media item's title, alt text, caption, description, attached post or slug. Only the fields you pass are sent. |
+| `delete_media` | Delete a media item and its file. WordPress has no trash for media, so this always needs `force=true` and is permanent. |
 | `list_categories` | List categories with search and filters (`parent` with `0` for top level, `post`, `include` ids, `slug`, `hide_empty`), sorting and pagination. Returns id, name, slug, description, post count, link and parent, plus `total` and `total_pages`. |
 | `get_category` | Get one category by id. |
 | `save_category` | Create a category (needs `name`), or update one when `id` is given. Only the fields you pass are sent. A duplicate name returns the existing category's id. |
@@ -161,17 +195,32 @@ Add it to `.mcp.json` in the root of your workspace. `${WP_APP_PASSWORD}` reads 
 | `get_tag`     | Get one tag by id. |
 | `save_tag`    | Create a tag (needs `name`), or update one when `id` is given. Only the fields you pass are sent. A duplicate name returns the existing tag's id. |
 | `delete_tag`  | Delete a tag permanently and remove it from every post. Tags have no trash, so it requires `force=true`. |
-| `list_media`  | List the media library with search and filters (`media_type`, `mime_type`, `parent` post with `0` for unattached, author, date range), sorting and pagination. Returns compact summaries (with `source_url`, and width and height for images) plus `total` and `total_pages`. |
-| `get_media`   | Get one media item by id, with caption, description, file size and every generated image size. |
-| `upload_media` | Upload a file from this computer by absolute path, with optional `title`, `alt_text`, `caption`, `description` and `post` to attach it to. Use the returned id as `featured_media` in `save_post` or `save_page`. |
-| `update_media` | Update a media item's title, alt text, caption, description, attached post or slug. Only the fields you pass are sent. |
-| `delete_media` | Delete a media item and its file. WordPress has no trash for media, so this always needs `force=true` and is permanent. |
 | `search_site` | Search published posts and pages (`type="post"`, default) or categories and tags (`type="term"`) by text in one call, optionally limited to `subtypes` and skipping `exclude` ids. Returns id, title, url, type and subtype per hit plus `total` and `total_pages`. Drafts aren't searched: use `list_posts` with `status="any"` for those. |
 | `get_current_user` | Get the user the credentials sign in as: id, username, display name, email, roles and granted content capabilities (e.g. `publish_posts`, `upload_files`). Use the id as `author` in `list_posts`; also a quick connection and credentials check. |
 
-`upload_media` only sends media files (images, audio, video, PDF and office documents), and refuses hidden files and anything inside a hidden folder such as `~/.ssh`. Dot folders above your home folder or above a `WP_UPLOAD_DIRS` entry are fine. Set `WP_UPLOAD_DIRS` to limit uploads to the folders you choose.
+## Security
 
-Errors come back as short messages, e.g. "Authentication failed: check WP_USERNAME and WP_APP_PASSWORD."
+- **The server can do whatever its WordPress user can do**, including publishing and permanently deleting content. Create a dedicated user with the lowest role that covers your work (Author or Editor rather than Administrator), and review what the assistant plans before you approve destructive tool calls.
+- **Use an Application Password, never the login password.** Give each client its own named password so you can revoke one without the others, under **Users → Profile → Application Passwords**. Revoke it when you stop using it or if it may have leaked.
+- **Keep the password out of version control.** Prefer the environment-variable forms above (VS Code's `${WP_APP_PASSWORD}`, Codex's `env_vars`), and don't commit config files or `.env` files that contain it.
+- **Use HTTPS.** The Application Password is sent with every request.
+- **Uploads read local files.** `upload_media` only sends media files (images, audio, video, PDF and office documents) and refuses hidden files and anything inside a hidden folder such as `~/.ssh`. Set `WP_UPLOAD_DIRS` to limit uploads to the folders you choose.
+
+## Troubleshooting
+
+Tool errors come back as short messages. The common ones:
+
+| Message or symptom | What to check |
+| ------------------ | ------------- |
+| `Authentication failed: check WP_USERNAME and WP_APP_PASSWORD.` | Use the Application Password, not the login password, and the username (not the email or display name). Run the `curl` check from [Quick start](https://github.com/topeomot2/wp-rest-mcp#quick-start). If that also fails over HTTPS, a security plugin or the host may be turning off Application Passwords or stripping the `Authorization` header. |
+| `Permission denied: ...` | The user's role can't do this, for example an Author editing someone else's post. Call `get_current_user` to see its roles and capabilities. |
+| `WordPress redirected the request ...` | Set `WP_URL` to the site's exact address, including `https` and `www` if the site uses them. |
+| `Could not reach your WordPress site ...` | Check `WP_URL` and that the site is up from this computer. |
+| `WordPress returned a non-JSON response ...` | `WP_URL` may point to the wrong place, or a security plugin, firewall or maintenance page is blocking `/wp-json/`. |
+| `The upload timed out ...` | WordPress may have saved the file anyway: check `list_media` before retrying. Raise `WP_UPLOAD_TIMEOUT` for large files. |
+| `The file is larger than your WordPress site accepts ...` | Raise the site's upload limit (PHP `upload_max_filesize` and `post_max_size`) or upload a smaller file. |
+| The client can't start the server (`spawn uvx ENOENT` or similar) | Desktop apps may not see your shell's `PATH`. Use the full path from `which uvx` (macOS and Linux) or `where uvx` (Windows) as `command`. |
+| New tools or fixes don't show up | `uvx` reuses its cached version. Use `uvx wp-rest-mcp@latest` once, then restart the client. |
 
 ## Development
 
@@ -179,26 +228,20 @@ Requires [uv](https://docs.astral.sh/uv/). See [AGENTS.md](https://github.com/to
 
 ```bash
 uv sync
-uv run prek install       # git hook: ruff + pyright on every commit
-uv run prek run --all-files  # run the hooks by hand
+uv run prek install          # git hook: ruff + pyright on every commit
 uv run pytest
 uv run ruff check .
 uv run ruff format --check .
 uv run pyright
-```
-
-Run the server locally over stdio:
-
-```bash
-uv run wp-rest-mcp
+uv run wp-rest-mcp           # run the server from source over stdio
 ```
 
 ### Local WordPress
 
-A Docker setup in [`docker-compose.yml`](https://github.com/topeomot2/wp-rest-mcp/blob/main/docker-compose.yml) gives you a throwaway WordPress site for manual testing at <http://localhost:8080>.
+[`docker-compose.yml`](https://github.com/topeomot2/wp-rest-mcp/blob/main/docker-compose.yml) gives you a throwaway WordPress site at <http://localhost:8080> for manual testing:
 
 ```bash
-make wp-up        # docker compose up -d + ./scripts/setup-wordpress.sh
+make wp-up        # docker compose up -d, then ./scripts/setup-wordpress.sh
 ```
 
 The setup script installs the site, adds sample posts, pages, categories and tags, creates an Application Password for `admin`, and writes `WP_URL`, `WP_USERNAME` and `WP_APP_PASSWORD` to `.env`. It is safe to re-run; each run replaces the Application Password.
