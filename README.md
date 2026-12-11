@@ -1,8 +1,40 @@
 # wp-rest-mcp
 
+<!-- mcp-name: io.github.topeomot2/wp-rest-mcp -->
+
+[![PyPI](https://img.shields.io/pypi/v/wp-rest-mcp)](https://pypi.org/project/wp-rest-mcp/)
+[![Python versions](https://img.shields.io/pypi/pyversions/wp-rest-mcp)](https://pypi.org/project/wp-rest-mcp/)
+[![CI](https://github.com/topeomot2/wp-rest-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/topeomot2/wp-rest-mcp/actions/workflows/ci.yml)
+
 A local [Model Context Protocol](https://modelcontextprotocol.io) server for the WordPress REST API.
 
-> Status: early. Posts, pages, media, categories, tags, search and `users/me` are supported.
+> Status: alpha. 23 tools cover posts, pages, media (including uploads), categories, tags, site search and the signed-in user.
+
+## Install
+
+The server runs on your computer and talks to your site over its REST API. The easiest way to run it is with [uv](https://docs.astral.sh/uv/getting-started/installation/):
+
+```bash
+# macOS and Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
+# Windows (PowerShell)
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+Then `uvx` downloads and runs the latest release, with no separate install step. MCP clients start it for you (see [Client setup](https://github.com/topeomot2/wp-rest-mcp#client-setup)); to try it by hand:
+
+```bash
+uvx wp-rest-mcp --version
+```
+
+Other ways to run it:
+
+- `pipx run wp-rest-mcp`
+- `pip install wp-rest-mcp`, then run `wp-rest-mcp`
+- Pin a version: `uvx wp-rest-mcp@0.1.0`
+- Upgrade to the newest release: `uvx wp-rest-mcp@latest` (uvx otherwise reuses the version it has cached)
+
+It needs Python 3.11 or newer; uv installs a suitable Python for you if needed.
 
 ## Configuration
 
@@ -19,6 +51,103 @@ Set these environment variables (or put them in a `.env` file in the working dir
 | `WP_UPLOAD_DIRS`  | Optional folders `upload_media` may read from, separated like `PATH` (`:` on macOS and Linux, `;` on Windows). Unset allows any folder. |
 
 Create an Application Password in wp-admin under **Users → Profile → Application Passwords**.
+
+## Client setup
+
+Every client starts the server with `uvx wp-rest-mcp` and passes the settings from [Configuration](https://github.com/topeomot2/wp-rest-mcp#configuration) as environment variables. Replace the example values with your own.
+
+### Claude Desktop
+
+Edit the config file (Settings → Developer → Edit Config):
+
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+
+```json
+{
+  "mcpServers": {
+    "wordpress": {
+      "command": "uvx",
+      "args": ["wp-rest-mcp"],
+      "env": {
+        "WP_URL": "https://example.com",
+        "WP_USERNAME": "your-username",
+        "WP_APP_PASSWORD": "xxxx xxxx xxxx xxxx xxxx xxxx"
+      }
+    }
+  }
+}
+```
+
+Restart Claude Desktop completely after saving.
+
+### Claude Code
+
+```bash
+claude mcp add --transport stdio --scope user \
+  --env WP_URL=https://example.com \
+  --env WP_USERNAME=your-username \
+  --env "WP_APP_PASSWORD=xxxx xxxx xxxx xxxx xxxx xxxx" \
+  wordpress -- uvx wp-rest-mcp
+```
+
+Leave out `--scope user` to add it to the current project only. Check it with `claude mcp list`.
+
+### Cursor
+
+Add it to `.cursor/mcp.json` in your project, or to `~/.cursor/mcp.json` for every project:
+
+```json
+{
+  "mcpServers": {
+    "wordpress": {
+      "command": "uvx",
+      "args": ["wp-rest-mcp"],
+      "env": {
+        "WP_URL": "https://example.com",
+        "WP_USERNAME": "your-username",
+        "WP_APP_PASSWORD": "xxxx xxxx xxxx xxxx xxxx xxxx"
+      }
+    }
+  }
+}
+```
+
+### VS Code
+
+Add it to `.vscode/mcp.json` in your workspace. VS Code uses a `servers` key, and an input lets it prompt for the Application Password instead of storing it in the file:
+
+```json
+{
+  "inputs": [
+    {
+      "type": "promptString",
+      "id": "wp-app-password",
+      "description": "WordPress Application Password",
+      "password": true
+    }
+  ],
+  "servers": {
+    "wordpress": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["wp-rest-mcp"],
+      "env": {
+        "WP_URL": "https://example.com",
+        "WP_USERNAME": "your-username",
+        "WP_APP_PASSWORD": "${input:wp-app-password}"
+      }
+    }
+  }
+}
+```
+
+## Security
+
+- The server can do anything the WordPress user can do, including editing and deleting content. Use a dedicated user with the lowest role that covers your work (for example Author or Editor rather than Administrator).
+- Use an Application Password, never the account's login password. Give it a name you will recognise, and revoke it under **Users → Profile → Application Passwords** when you stop using it or if it may have leaked.
+- Use HTTPS. Application Passwords are sent with every request, and WordPress only allows them over plain http on local development sites.
+- Keep config files that hold the password out of version control.
 
 ## Tools
 
@@ -52,44 +181,9 @@ Create an Application Password in wp-admin under **Users → Profile → Applica
 
 Errors come back as short messages, e.g. "Authentication failed: check WP_USERNAME and WP_APP_PASSWORD."
 
-## Usage with an MCP client
-
-```json
-{
-  "mcpServers": {
-    "wordpress": {
-      "command": "uvx",
-      "args": ["wp-rest-mcp"],
-      "env": {
-        "WP_URL": "https://example.com",
-        "WP_USERNAME": "your-username",
-        "WP_APP_PASSWORD": "xxxx xxxx xxxx xxxx xxxx xxxx"
-      }
-    }
-  }
-}
-```
-
-## Local WordPress
-
-A Docker setup in `docker-compose.yml` gives you a throwaway WordPress site for manual testing at <http://localhost:8080>.
-
-```bash
-make wp-up        # docker compose up -d + ./scripts/setup-wordpress.sh
-```
-
-The setup script installs the site, adds sample posts, pages, categories and tags, creates an Application Password for `admin`, and writes `WP_URL`, `WP_USERNAME` and `WP_APP_PASSWORD` to `.env`. It is safe to re-run; each run replaces the Application Password.
-
-- wp-admin: <http://localhost:8080/wp-admin> (user `admin`, password `admin`)
-- REST API: <http://localhost:8080/wp-json/>
-- `make wp-shell` opens a shell in the WordPress container; run WP-CLI with `docker compose run --rm wpcli wp <command>`
-- `make wp-down` stops it and keeps data; `make wp-reset` deletes all data
-
-The site sets `WP_ENVIRONMENT_TYPE=local`, which lets Application Passwords work over plain http. Never use this setup in production.
-
 ## Development
 
-Requires [uv](https://docs.astral.sh/uv/).
+Requires [uv](https://docs.astral.sh/uv/). See [AGENTS.md](https://github.com/topeomot2/wp-rest-mcp/blob/main/AGENTS.md) for conventions and the release process.
 
 ```bash
 uv sync
@@ -107,6 +201,23 @@ Run the server locally over stdio:
 uv run wp-rest-mcp
 ```
 
+### Local WordPress
+
+A Docker setup in [`docker-compose.yml`](https://github.com/topeomot2/wp-rest-mcp/blob/main/docker-compose.yml) gives you a throwaway WordPress site for manual testing at <http://localhost:8080>.
+
+```bash
+make wp-up        # docker compose up -d + ./scripts/setup-wordpress.sh
+```
+
+The setup script installs the site, adds sample posts, pages, categories and tags, creates an Application Password for `admin`, and writes `WP_URL`, `WP_USERNAME` and `WP_APP_PASSWORD` to `.env`. It is safe to re-run; each run replaces the Application Password.
+
+- wp-admin: <http://localhost:8080/wp-admin> (user `admin`, password `admin`)
+- REST API: <http://localhost:8080/wp-json/>
+- `make wp-shell` opens a shell in the WordPress container; run WP-CLI with `docker compose run --rm wpcli wp <command>`
+- `make wp-down` stops it and keeps data; `make wp-reset` deletes all data
+
+The site sets `WP_ENVIRONMENT_TYPE=local`, which lets Application Passwords work over plain http. Never use this setup in production.
+
 ## License
 
-MIT
+MIT. See [LICENSE](https://github.com/topeomot2/wp-rest-mcp/blob/main/LICENSE).

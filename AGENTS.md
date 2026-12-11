@@ -19,7 +19,7 @@ Guidance for AI coding agents (and humans) working in this repo.
 
 ```
 src/wp_rest_mcp/
-  server.py        # wiring only: create_server(settings=None) builds the MCPServer; main() runs stdio
+  server.py        # wiring only: create_server(settings=None) builds the MCPServer; main() runs stdio (or --version)
   settings.py      # Settings (WP_* env vars / .env); get_settings() is cached
   context.py       # AppContext + lifespan: shared WordPressClient + Settings; get_client(ctx), get_app_settings(ctx)
   client.py        # WordPressClient: base URL, Basic auth, timeout, get/get_page/post/delete/upload
@@ -52,6 +52,11 @@ tests/             # mirrors src/: test_client.py, test_text.py, tools/test_page
   helpers.py       # error_text, request_body, list_tools_by_name for tool tests
   payloads.py      # realistic WordPress JSON builders, e.g. wp_post(**overrides), wp_page(**overrides), wp_media(**overrides)
 scripts/setup-wordpress.sh   # installs + seeds the local Docker site, writes .env
+.github/workflows/
+  ci.yml           # ruff, pyright, pytest on Python 3.11-3.13; also called by release.yml
+  release.yml      # on a v* tag: checks, build, TestPyPI, PyPI (final versions only), GitHub Release
+.github/pull_request_template.md
+CHANGELOG.md       # Keep a Changelog; release notes come from here
 docker-compose.yml # local WordPress + MariaDB + wpcli (profile "tools")
 Makefile           # make wp-* targets
 .pre-commit-config.yaml  # prek hooks: ruff + pyright via uv run
@@ -134,6 +139,20 @@ make wp-reset   # stop and delete all data (volumes)
 - `.env` is gitignored and must stay that way. Only `.env.example` with placeholder values is committed.
 - The Docker credentials (`admin`/`admin`, DB passwords) are for local testing only.
 
+## Releasing
+
+Releases are published to PyPI by `.github/workflows/release.yml` with trusted publishing (no API tokens). The `testpypi` and `pypi` GitHub environments and the matching trusted publishers on TestPyPI and PyPI must exist; `pypi` requires a manual approval.
+
+1. On a branch, bump the version with `uv version --bump patch|minor|major` (or `uv version X.Y.Z`), which also updates `uv.lock`.
+2. In `CHANGELOG.md`, move the `Unreleased` entries into a new `## [X.Y.Z] - YYYY-MM-DD` section and update the compare links at the bottom.
+3. Open a PR, get the checks green and merge it.
+4. Tag the merge commit on `main` and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`. The tag must equal `v` + the project version, or the build fails.
+5. The workflow runs the checks, builds and smoke-tests the package, publishes to TestPyPI, then waits for approval of the `pypi` deployment in the Actions run. After approval it publishes to PyPI and creates the GitHub Release with the CHANGELOG section as notes.
+
+Pre-release tags (`vX.Y.ZrcN`, `aN`, `bN`, `.devN`) go to TestPyPI only and create a GitHub pre-release; they use the CHANGELOG section of `X.Y.Z`, so add that section before tagging. A version number can only be uploaded once to each index, so fix a broken release with a new version.
+
+Agents never create or push tags, bump versions for release or approve deployments unless the user asks for that step.
+
 ## Definition of done and Git
 
 A change is done when:
@@ -144,7 +163,7 @@ A change is done when:
 
 Git:
 
-- **Do not commit, push or open PRs unless the user asks.**
+- **Do not commit, push or open PRs unless the user asks.** Never push tags unless asked: a pushed `v*` tag starts a release.
 - PR descriptions follow `.github/pull_request_template.md` (Summary, Testing). No "Requested by" lines, project-thread links or "Generated with/by Claude Code" footers.
 - Commit messages: short imperative subject (≤ 72 chars, e.g. "Add posts tools"), blank line, then a body explaining why when useful.
 - Never commit `.env`, `dist/`, `.venv/` or caches.
