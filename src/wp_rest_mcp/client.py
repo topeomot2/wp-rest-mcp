@@ -84,10 +84,17 @@ class WordPressClient:
         *,
         params: Params | None = None,
         json: Mapping[str, Any] | None = None,
+        content: bytes | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> httpx.Response:
         try:
             response = await self.http.request(
-                method, path, params=_encode_params(params), json=json
+                method,
+                path,
+                params=_encode_params(params),
+                json=json,
+                content=content,
+                headers=headers,
             )
         except httpx.TransportError as exc:
             timeout = self.http.timeout.read or 0.0
@@ -105,8 +112,12 @@ class WordPressClient:
         *,
         params: Params | None = None,
         json: Mapping[str, Any] | None = None,
+        content: bytes | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> tuple[Any, httpx.Response]:
-        response = await self._request(method, path, params=params, json=json)
+        response = await self._request(
+            method, path, params=params, json=json, content=content, headers=headers
+        )
         try:
             return response.json(), response
         except ValueError:
@@ -131,4 +142,23 @@ class WordPressClient:
 
     async def delete(self, path: str, params: Params | None = None) -> Any:
         data, _ = await self._request_json("DELETE", path, params=params)
+        return data
+
+    async def upload(
+        self,
+        path: str,
+        content: bytes,
+        *,
+        content_type: str,
+        content_disposition: str,
+        params: Params | None = None,
+    ) -> Any:
+        """POST a raw file body, e.g. to ``/media``. Extra fields go in ``params``."""
+        data, _ = await self._request_json(
+            "POST",
+            path,
+            params=params,
+            content=content,
+            headers={"Content-Type": content_type, "Content-Disposition": content_disposition},
+        )
         return data

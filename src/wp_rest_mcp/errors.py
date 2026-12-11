@@ -43,6 +43,11 @@ def error_for_response(response: httpx.Response) -> ToolError:
         return ToolError(f"Permission denied: {message} ({code})")
     if status == 404:
         return ToolError(f"Not found: {message}")
+    if status == 413:
+        return ToolError(
+            "The file is larger than your WordPress site accepts: raise the server's upload "
+            "limit or upload a smaller file."
+        )
     if status == 400:
         details = _param_details(body) if body else ""
         return ToolError(f"Invalid request: {message}{details}")
