@@ -28,7 +28,7 @@ src/wp_rest_mcp/
   uploads.py       # read_upload() checks a local file (type, hidden, folders, size); content_disposition()
   models/          # one module per resource: compact pydantic results + from-WP converters
     common.py      # Paginated[T] + shared converters (rendered_text, content_text, deleted_fields)
-    terms.py       # Term + converters shared by categories and tags
+    terms.py       # Term + converters shared by categories and tags (tags use Term as is)
     posts.py
     pages.py
     categories.py
@@ -38,6 +38,7 @@ src/wp_rest_mcp/
     posts.py       # list_posts, get_post, save_post, delete_post
     pages.py       # list_pages, get_page, save_page, delete_page
     categories.py  # list_categories, get_category, save_category, delete_category
+    tags.py        # list_tags, get_tag, save_tag, delete_tag
     media.py       # list_media, get_media, upload_media, update_media, delete_media
   __main__.py      # python -m wp_rest_mcp
   py.typed

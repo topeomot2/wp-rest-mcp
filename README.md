@@ -2,7 +2,7 @@
 
 A local [Model Context Protocol](https://modelcontextprotocol.io) server for the WordPress REST API.
 
-> Status: early. Posts, pages, media and categories are supported; tags, search and `users/me` are next.
+> Status: early. Posts, pages, media, categories and tags are supported; search and `users/me` are next.
 
 ## Configuration
 
@@ -36,6 +36,10 @@ Create an Application Password in wp-admin under **Users → Profile → Applica
 | `get_category` | Get one category by id. |
 | `save_category` | Create a category (needs `name`), or update one when `id` is given. Only the fields you pass are sent. A duplicate name returns the existing category's id. |
 | `delete_category` | Delete a category permanently. Categories have no trash, so it requires `force=true`; posts left without a category move to the default category. |
+| `list_tags`   | List tags with search and filters (`post`, `include` ids, `slug`, `hide_empty`), sorting and pagination. Returns id, name, slug, description, post count and link, plus `total` and `total_pages`. |
+| `get_tag`     | Get one tag by id. |
+| `save_tag`    | Create a tag (needs `name`), or update one when `id` is given. Only the fields you pass are sent. A duplicate name returns the existing tag's id. |
+| `delete_tag`  | Delete a tag permanently and remove it from every post. Tags have no trash, so it requires `force=true`. |
 | `list_media`  | List the media library with search and filters (`media_type`, `mime_type`, `parent` post with `0` for unattached, author, date range), sorting and pagination. Returns compact summaries (with `source_url`, and width and height for images) plus `total` and `total_pages`. |
 | `get_media`   | Get one media item by id, with caption, description, file size and every generated image size. |
 | `upload_media` | Upload a file from this computer by absolute path, with optional `title`, `alt_text`, `caption`, `description` and `post` to attach it to. Use the returned id as `featured_media` in `save_post` or `save_page`. |

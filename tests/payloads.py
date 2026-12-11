@@ -69,6 +69,22 @@ def wp_category(**overrides: Any) -> dict[str, Any]:
     return category
 
 
+def wp_tag(**overrides: Any) -> dict[str, Any]:
+    """A tag as GET /wp/v2/tags/{id} returns it (view context)."""
+    tag: dict[str, Any] = {
+        "id": 7,
+        "count": 3,
+        "description": "Posts about <em>Python</em> &amp; tooling",
+        "link": "https://wp.test/tag/python/",
+        "name": "Python &amp; Tools",
+        "slug": "python",
+        "taxonomy": "post_tag",
+        "meta": [],
+    }
+    tag.update(overrides)
+    return tag
+
+
 def wp_media(**overrides: Any) -> dict[str, Any]:
     """An image as GET /wp/v2/media/{id} returns it (view context)."""
     media: dict[str, Any] = {
