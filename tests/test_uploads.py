@@ -249,10 +249,13 @@ def test_allowed_dir_matches_same_folder_spelled_differently(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # On macOS "pictures" and "Pictures" are the same folder, but resolve() keeps the
-    # spelling it was given. Simulate that with a link that resolve() leaves alone.
+    # spelling it was given. Simulate that with a link that resolve() leaves alone. The
+    # link sits in another folder, because on a case-insensitive disk (macOS) a "pictures"
+    # next to "Pictures" is the same name and the link can't be created.
     real = tmp_path / "Pictures"
     inside = _write(real / "a.png")
-    other_spelling = tmp_path / "pictures"
+    other_spelling = tmp_path / "link" / "pictures"
+    other_spelling.parent.mkdir()
     other_spelling.symlink_to(real)
     real_resolve = Path.resolve
 
