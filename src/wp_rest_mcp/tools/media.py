@@ -52,7 +52,13 @@ def register(server: MCPServer[AppContext]) -> None:
         ctx: Ctx,
         search: Annotated[str | None, Field(description="Only media matching this text.")] = None,
         media_type: Annotated[
-            MediaType | None, Field(description="Only media of this kind.")
+            MediaType | None,
+            Field(
+                description=(
+                    "Only media of this kind, from the MIME type. Results still report "
+                    "media_type as 'image' or 'file'."
+                )
+            ),
         ] = None,
         mime_type: Annotated[
             str | None, Field(description="Only media of this exact MIME type, e.g. image/png.")

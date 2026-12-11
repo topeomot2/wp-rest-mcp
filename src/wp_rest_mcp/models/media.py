@@ -15,18 +15,11 @@ SUMMARY_FIELDS = (
     "source_url",
     "alt_text",
     "post",
-    "media_details.width",
-    "media_details.height",
-)
-DETAIL_FIELDS = (
-    *SUMMARY_FIELDS[:-2],
-    "slug",
-    "author",
-    "link",
-    "caption",
-    "description",
+    # WordPress ignores nested _fields such as media_details.width, so the whole object
+    # is fetched; only width and height are kept.
     "media_details",
 )
+DETAIL_FIELDS = (*SUMMARY_FIELDS, "slug", "author", "link", "caption", "description")
 
 
 class MediaSummary(BaseModel):
@@ -34,7 +27,7 @@ class MediaSummary(BaseModel):
 
     id: int
     title: str = Field(description="Title as plain text.")
-    media_type: str = Field(description="'image' or 'file'.")
+    media_type: str = Field(description="'image' for images, 'file' for everything else.")
     mime_type: str
     date: str = Field(description="Upload date in the site's timezone (ISO 8601).")
     source_url: str = Field(description="Direct URL of the full-size file.")

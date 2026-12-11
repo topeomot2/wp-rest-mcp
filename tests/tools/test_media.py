@@ -171,8 +171,9 @@ async def test_list_media_defaults(server: Server) -> None:
         assert (params["page"], params["per_page"]) == ("1", "10")
         assert (params["orderby"], params["order"]) == ("date", "desc")
         fields = params["_fields"].split(",")
-        assert {"source_url", "media_details.width", "media_details.height"} <= set(fields)
-        assert "media_details" not in fields
+        # Nested fields like media_details.width are ignored by WordPress.
+        assert {"source_url", "media_details"} <= set(fields)
+        assert not [field for field in fields if field.startswith("media_details.")]
         assert "description" not in fields
         for absent in ("search", "media_type", "mime_type", "parent"):
             assert absent not in params
