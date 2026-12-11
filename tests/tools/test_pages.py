@@ -5,7 +5,8 @@ import pytest
 import respx
 from mcp import Client
 
-from tests.conftest import API_URL, Server, error_text, request_body
+from tests.conftest import API_URL, Server
+from tests.helpers import error_text, list_tools_by_name, request_body
 from tests.payloads import wp_page
 
 PAGES = f"{API_URL}/pages"
@@ -30,7 +31,7 @@ SUMMARY_12: dict[str, Any] = {
 
 async def test_page_tools_are_registered_with_expected_params(server: Server) -> None:
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
 
         assert {"list_pages", "get_page", "save_page", "delete_page"} <= set(tools)
         assert set(tools["list_pages"].input_schema["properties"]) == {
@@ -78,7 +79,7 @@ async def test_page_tools_have_safety_annotations(
     server: Server, name: str, read_only: bool | None, destructive: bool | None
 ) -> None:
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
 
         annotations = tools[name].annotations
         assert annotations is not None
@@ -89,7 +90,7 @@ async def test_page_tools_have_safety_annotations(
 async def test_save_page_is_not_idempotent(server: Server) -> None:
     # Calling it twice without an id creates two pages.
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
 
         annotations = tools["save_page"].annotations
         assert annotations is not None
@@ -98,7 +99,7 @@ async def test_save_page_is_not_idempotent(server: Server) -> None:
 
 async def test_delete_page_description_warns_about_force(server: Server) -> None:
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
         description = tools["delete_page"].description or ""
         assert "trash" in description
         assert "permanently" in description

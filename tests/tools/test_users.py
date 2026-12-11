@@ -5,7 +5,8 @@ import pytest
 import respx
 from mcp import Client
 
-from tests.conftest import API_URL, Server, error_text
+from tests.conftest import API_URL, Server
+from tests.helpers import error_text, list_tools_by_name
 from tests.payloads import wp_user_me
 
 ME = f"{API_URL}/users/me"
@@ -18,7 +19,7 @@ ME_FIELDS = "id,username,name,email,slug,link,description,roles,locale,registere
 
 async def test_get_current_user_is_registered_read_only_without_params(server: Server) -> None:
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
 
         tool = tools["get_current_user"]
         assert tool.input_schema.get("properties", {}) == {}

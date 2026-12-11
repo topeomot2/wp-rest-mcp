@@ -5,7 +5,8 @@ import pytest
 import respx
 from mcp import Client
 
-from tests.conftest import API_URL, Server, error_text, request_body
+from tests.conftest import API_URL, Server
+from tests.helpers import error_text, list_tools_by_name, request_body
 from tests.payloads import wp_post
 
 POST_42 = f"{API_URL}/posts/42"
@@ -16,7 +17,7 @@ POST_42 = f"{API_URL}/posts/42"
 
 async def test_post_tools_are_registered_with_expected_params(server: Server) -> None:
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
 
         assert {"list_posts", "get_post", "save_post", "delete_post"} <= set(tools)
         assert set(tools["list_posts"].input_schema["properties"]) == {
@@ -64,7 +65,7 @@ async def test_post_tools_have_safety_annotations(
     server: Server, name: str, read_only: bool | None, destructive: bool | None
 ) -> None:
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
 
         annotations = tools[name].annotations
         assert annotations is not None
@@ -75,7 +76,7 @@ async def test_post_tools_have_safety_annotations(
 async def test_save_post_is_not_idempotent(server: Server) -> None:
     # Calling it twice without an id creates two posts.
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
 
         annotations = tools["save_post"].annotations
         assert annotations is not None
@@ -91,7 +92,7 @@ async def test_every_param_is_described(server: Server) -> None:
 
 async def test_delete_description_warns_about_force(server: Server) -> None:
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
         description = tools["delete_post"].description or ""
         assert "trash" in description
         assert "permanently" in description

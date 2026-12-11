@@ -5,7 +5,8 @@ import pytest
 import respx
 from mcp import Client
 
-from tests.conftest import API_URL, Server, error_text
+from tests.conftest import API_URL, Server
+from tests.helpers import error_text, list_tools_by_name
 from tests.payloads import wp_search_result, wp_term_search_result
 
 SEARCH = f"{API_URL}/search"
@@ -16,7 +17,7 @@ SEARCH = f"{API_URL}/search"
 
 async def test_search_site_is_registered_with_expected_params(server: Server) -> None:
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
 
         schema = tools["search_site"].input_schema
         assert set(schema["properties"]) == {
@@ -34,7 +35,7 @@ async def test_search_site_is_registered_with_expected_params(server: Server) ->
 
 async def test_search_site_is_read_only(server: Server) -> None:
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
 
         annotations = tools["search_site"].annotations
         assert annotations is not None

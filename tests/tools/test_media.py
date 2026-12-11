@@ -6,7 +6,8 @@ import pytest
 import respx
 from mcp import Client
 
-from tests.conftest import API_URL, Server, error_text, request_body
+from tests.conftest import API_URL, Server
+from tests.helpers import error_text, list_tools_by_name, request_body
 from tests.payloads import wp_media, wp_pdf
 from wp_rest_mcp.server import create_server
 from wp_rest_mcp.settings import Settings
@@ -64,7 +65,7 @@ def png_file(tmp_path: Path) -> Path:
 
 async def test_media_tools_are_registered_with_expected_params(server: Server) -> None:
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
 
         assert set(tools["list_media"].input_schema["properties"]) == {
             "search",
@@ -123,7 +124,7 @@ async def test_media_tools_have_safety_annotations(
     idempotent: bool | None,
 ) -> None:
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
 
         annotations = tools[name].annotations
         assert annotations is not None
@@ -134,7 +135,7 @@ async def test_media_tools_have_safety_annotations(
 
 async def test_delete_media_description_says_it_is_permanent(server: Server) -> None:
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
         description = tools["delete_media"].description or ""
         assert "permanently" in description
         assert "no trash" in description
