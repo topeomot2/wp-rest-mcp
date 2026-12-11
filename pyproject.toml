@@ -8,20 +8,32 @@ authors = [
 ]
 requires-python = ">=3.11"
 license = "MIT"
+license-files = ["LICENSE"]
 keywords = ["mcp", "wordpress", "wordpress-rest-api", "model-context-protocol"]
 classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Topic :: Internet :: WWW/HTTP :: Dynamic Content :: Content Management System",
     "Typing :: Typed",
 ]
 dependencies = [
     "httpx>=0.29.0",
-    "mcp[cli]>=2.3.0",
+    "mcp>=2.3.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
 ]
+
+[project.urls]
+Homepage = "https://github.com/topeomot2/wp-rest-mcp"
+Repository = "https://github.com/topeomot2/wp-rest-mcp"
+Issues = "https://github.com/topeomot2/wp-rest-mcp/issues"
+Changelog = "https://github.com/topeomot2/wp-rest-mcp/blob/main/CHANGELOG.md"
 
 [project.scripts]
 wp-rest-mcp = "wp_rest_mcp.server:main"
@@ -32,6 +44,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "mcp[cli]>=2.3.0",
     "prek>=0.6.1",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
