@@ -115,19 +115,11 @@ Add it to `.cursor/mcp.json` in your project, or to `~/.cursor/mcp.json` for eve
 
 ### VS Code
 
-Add it to `.vscode/mcp.json` in your workspace. VS Code uses a `servers` key, and an input lets it prompt for the Application Password instead of storing it in the file:
+Add it to `.mcp.json` in the root of your workspace. `${WP_APP_PASSWORD}` reads the Application Password from your environment, so it isn't stored in the file:
 
 ```json
 {
-  "inputs": [
-    {
-      "type": "promptString",
-      "id": "wp-app-password",
-      "description": "WordPress Application Password",
-      "password": true
-    }
-  ],
-  "servers": {
+  "mcpServers": {
     "wordpress": {
       "type": "stdio",
       "command": "uvx",
@@ -135,7 +127,7 @@ Add it to `.vscode/mcp.json` in your workspace. VS Code uses a `servers` key, an
       "env": {
         "WP_URL": "https://example.com",
         "WP_USERNAME": "your-username",
-        "WP_APP_PASSWORD": "${input:wp-app-password}"
+        "WP_APP_PASSWORD": "${WP_APP_PASSWORD}"
       }
     }
   }
