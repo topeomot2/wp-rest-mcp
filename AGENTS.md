@@ -51,6 +51,7 @@ tests/             # mirrors src/: test_client.py, test_text.py, tools/test_page
   conftest.py      # settings and server fixtures (open with `async with Client(server)` in the test)
   helpers.py       # error_text, request_body, list_tools_by_name for tool tests
   payloads.py      # realistic WordPress JSON builders, e.g. wp_post(**overrides), wp_page(**overrides), wp_media(**overrides)
+docs/README_TEMPLATE.md      # required README structure; read before editing README.md
 scripts/setup-wordpress.sh   # installs + seeds the local Docker site, writes .env
 .github/workflows/
   ci.yml           # ruff, pyright, pytest on Python 3.11-3.13; also called by release.yml
@@ -159,7 +160,7 @@ A change is done when:
 
 1. `uv run ruff check .`, `uv run ruff format --check .`, `uv run pyright` and `uv run pytest` all pass.
 2. New behaviour has tests (see Testing).
-3. README (user-facing usage and tool list) and this file (if conventions or layout changed) are updated.
+3. README (user-facing usage and tool list) and this file (if conventions or layout changed) are updated. When editing README.md, read `docs/README_TEMPLATE.md` first; `tests/test_readme.py` checks the section order and the mcp-name marker.
 
 Git:
 
