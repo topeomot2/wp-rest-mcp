@@ -49,6 +49,7 @@ async def test_category_tools_are_registered_with_expected_params(server: Server
             "parent",
             "post",
             "include",
+            "slug",
             "hide_empty",
             "orderby",
             "order",
@@ -137,7 +138,7 @@ async def test_list_categories_defaults(server: Server) -> None:
             "link",
             "parent",
         }
-        for absent in ("search", "parent", "post", "include"):
+        for absent in ("search", "parent", "post", "include", "slug"):
             assert absent not in params
         assert result.structured_content == {
             "items": [CATEGORY_3_RESULT],
@@ -160,6 +161,7 @@ async def test_list_categories_passes_filters(server: Server) -> None:
                 "parent": 2,
                 "post": 42,
                 "include": [3, 5],
+                "slug": "news",
                 "hide_empty": True,
                 "orderby": "count",
                 "order": "desc",
@@ -171,6 +173,7 @@ async def test_list_categories_passes_filters(server: Server) -> None:
         assert params["parent"] == "2"
         assert params["post"] == "42"
         assert params["include"] == "3,5"
+        assert params["slug"] == "news"
         assert params["hide_empty"] == "true"
         assert params["orderby"] == "count"
         assert params["order"] == "desc"
@@ -302,6 +305,31 @@ async def test_save_category_create_needs_name(server: Server) -> None:
         result = await mcp_client.call_tool("save_category", {"slug": "news"})
 
         assert _error_text(result).endswith("Creating a category needs a name.")
+        assert not route.called
+
+
+@respx.mock
+@pytest.mark.parametrize("arguments", [{"name": ""}, {"name": "   "}])
+async def test_save_category_create_rejects_blank_name(
+    server: Server, arguments: dict[str, Any]
+) -> None:
+    async with Client(server) as mcp_client:
+        route = respx.post(CATEGORIES).respond(201, json=wp_category())
+
+        result = await mcp_client.call_tool("save_category", arguments)
+
+        assert _error_text(result).endswith("Creating a category needs a name.")
+        assert not route.called
+
+
+@respx.mock
+async def test_save_category_update_rejects_blank_name(server: Server) -> None:
+    async with Client(server) as mcp_client:
+        route = respx.post(CATEGORY_3).respond(json=wp_category())
+
+        result = await mcp_client.call_tool("save_category", {"id": 3, "name": "  "})
+
+        assert _error_text(result).endswith("A category name can't be blank.")
         assert not route.called
 
 
