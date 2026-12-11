@@ -2,7 +2,7 @@
 
 A local [Model Context Protocol](https://modelcontextprotocol.io) server for the WordPress REST API.
 
-> Status: early. Posts, pages and categories are supported; media, tags, search and `users/me` are next.
+> Status: early. Posts, pages, media and categories are supported; tags, search and `users/me` are next.
 
 ## Configuration
 
@@ -14,6 +14,9 @@ Set these environment variables (or put them in a `.env` file in the working dir
 | `WP_USERNAME`     | The WordPress user the server acts as                           |
 | `WP_APP_PASSWORD` | An [Application Password](https://make.wordpress.org/core/2020/11/05/application-passwords-integration-guide/) for that user |
 | `WP_TIMEOUT`      | Optional HTTP timeout in seconds (default `30`)                 |
+| `WP_UPLOAD_TIMEOUT` | Optional HTTP timeout for `upload_media`, in seconds (default `300`). WordPress resizes images before it answers, so large uploads take longer. |
+| `WP_MAX_UPLOAD_MB` | Optional largest file `upload_media` will send, in MB (default `50`). The site's own upload limit still applies. |
+| `WP_UPLOAD_DIRS`  | Optional folders `upload_media` may read from, separated like `PATH` (`:` on macOS and Linux, `;` on Windows). Unset allows any folder. |
 
 Create an Application Password in wp-admin under **Users → Profile → Application Passwords**.
 
@@ -33,6 +36,13 @@ Create an Application Password in wp-admin under **Users → Profile → Applica
 | `get_category` | Get one category by id. |
 | `save_category` | Create a category (needs `name`), or update one when `id` is given. Only the fields you pass are sent. A duplicate name returns the existing category's id. |
 | `delete_category` | Delete a category permanently. Categories have no trash, so it requires `force=true`; posts left without a category move to the default category. |
+| `list_media`  | List the media library with search and filters (`media_type`, `mime_type`, `parent` post with `0` for unattached, author, date range), sorting and pagination. Returns compact summaries (with `source_url`, and width and height for images) plus `total` and `total_pages`. |
+| `get_media`   | Get one media item by id, with caption, description, file size and every generated image size. |
+| `upload_media` | Upload a file from this computer by absolute path, with optional `title`, `alt_text`, `caption`, `description` and `post` to attach it to. Use the returned id as `featured_media` in `save_post` or `save_page`. |
+| `update_media` | Update a media item's title, alt text, caption, description, attached post or slug. Only the fields you pass are sent. |
+| `delete_media` | Delete a media item and its file. WordPress has no trash for media, so this always needs `force=true` and is permanent. |
+
+`upload_media` only sends media files (images, audio, video, PDF and office documents), and refuses hidden files and anything inside a hidden folder such as `~/.ssh`. Dot folders above your home folder or above a `WP_UPLOAD_DIRS` entry are fine. Set `WP_UPLOAD_DIRS` to limit uploads to the folders you choose.
 
 Errors come back as short messages, e.g. "Authentication failed: check WP_USERNAME and WP_APP_PASSWORD."
 

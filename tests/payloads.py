@@ -67,3 +67,64 @@ def wp_category(**overrides: Any) -> dict[str, Any]:
     }
     category.update(overrides)
     return category
+
+
+def wp_media(**overrides: Any) -> dict[str, Any]:
+    """An image as GET /wp/v2/media/{id} returns it (view context)."""
+    media: dict[str, Any] = {
+        "id": 30,
+        "date": "2026-12-05T14:00:00",
+        "slug": "sunset",
+        "link": "https://wp.test/sunset/",
+        "title": {"rendered": "Sunset &amp; Sea"},
+        "author": 1,
+        "caption": {"rendered": "<p>Taken at <em>dusk</em></p>\n"},
+        "alt_text": "Orange sky over the sea",
+        "media_type": "image",
+        "mime_type": "image/png",
+        "description": {"rendered": '<p class="attachment">A calm evening.</p>\n'},
+        "post": 42,
+        "source_url": "https://wp.test/wp-content/uploads/2026/12/sunset.png",
+        "media_details": {
+            "width": 1600,
+            "height": 900,
+            "file": "2026/12/sunset.png",
+            "filesize": 204800,
+            "sizes": {
+                "thumbnail": {
+                    "file": "sunset-150x150.png",
+                    "width": 150,
+                    "height": 150,
+                    "mime_type": "image/png",
+                    "source_url": "https://wp.test/wp-content/uploads/2026/12/sunset-150x150.png",
+                },
+                "full": {
+                    "file": "sunset.png",
+                    "width": 1600,
+                    "height": 900,
+                    "mime_type": "image/png",
+                    "source_url": "https://wp.test/wp-content/uploads/2026/12/sunset.png",
+                },
+            },
+            "image_meta": {"camera": "", "keywords": []},
+        },
+    }
+    media.update(overrides)
+    return media
+
+
+def wp_pdf(**overrides: Any) -> dict[str, Any]:
+    """A PDF as GET /wp/v2/media/{id} returns it: no sizes, details may be an empty array."""
+    return wp_media(
+        **{
+            "id": 31,
+            "slug": "menu",
+            "title": {"rendered": "Menu"},
+            "media_type": "file",
+            "mime_type": "application/pdf",
+            "post": None,
+            "source_url": "https://wp.test/wp-content/uploads/2026/12/menu.pdf",
+            "media_details": [],
+            **overrides,
+        }
+    )

@@ -12,6 +12,7 @@ from wp_rest_mcp.errors import (
     error_for_redirect,
     error_for_response,
     error_for_transport,
+    error_for_upload_timeout,
 )
 from wp_rest_mcp.settings import Settings
 
@@ -49,8 +50,9 @@ class WordPressClient:
     raised as ``ToolError`` with a short message the model can act on.
     """
 
-    def __init__(self, http: httpx.AsyncClient) -> None:
+    def __init__(self, http: httpx.AsyncClient, *, upload_timeout: float = 300.0) -> None:
         self.http = http
+        self.upload_timeout = upload_timeout
 
     @classmethod
     def from_settings(cls, settings: Settings) -> Self:
@@ -61,7 +63,7 @@ class WordPressClient:
             timeout=settings.timeout,
             headers={"Accept": "application/json"},
         )
-        return cls(http)
+        return cls(http, upload_timeout=settings.upload_timeout)
 
     async def __aenter__(self) -> Self:
         return self
@@ -84,14 +86,32 @@ class WordPressClient:
         *,
         params: Params | None = None,
         json: Mapping[str, Any] | None = None,
+        content: bytes | None = None,
+        headers: Mapping[str, str] | None = None,
+        request_timeout: float | None = None,
     ) -> httpx.Response:
         try:
             response = await self.http.request(
-                method, path, params=_encode_params(params), json=json
+                method,
+                path,
+                params=_encode_params(params),
+                json=json,
+                content=content,
+                headers=headers,
+                timeout=(
+                    httpx.USE_CLIENT_DEFAULT
+                    if request_timeout is None
+                    else httpx.Timeout(request_timeout)
+                ),
             )
+        except httpx.TimeoutException as exc:
+            if content is not None:
+                # WordPress may have stored the file and still be resizing it: retrying
+                # blindly would upload a duplicate.
+                raise error_for_upload_timeout(request_timeout or 0.0) from None
+            raise error_for_transport(exc, self.http.timeout.read or 0.0) from None
         except httpx.TransportError as exc:
-            timeout = self.http.timeout.read or 0.0
-            raise error_for_transport(exc, timeout) from None
+            raise error_for_transport(exc, self.http.timeout.read or 0.0) from None
         if response.is_error:
             raise error_for_response(response)
         if 300 <= response.status_code < 400:
@@ -105,8 +125,19 @@ class WordPressClient:
         *,
         params: Params | None = None,
         json: Mapping[str, Any] | None = None,
+        content: bytes | None = None,
+        headers: Mapping[str, str] | None = None,
+        request_timeout: float | None = None,
     ) -> tuple[Any, httpx.Response]:
-        response = await self._request(method, path, params=params, json=json)
+        response = await self._request(
+            method,
+            path,
+            params=params,
+            json=json,
+            content=content,
+            headers=headers,
+            request_timeout=request_timeout,
+        )
         try:
             return response.json(), response
         except ValueError:
@@ -131,4 +162,28 @@ class WordPressClient:
 
     async def delete(self, path: str, params: Params | None = None) -> Any:
         data, _ = await self._request_json("DELETE", path, params=params)
+        return data
+
+    async def upload(
+        self,
+        path: str,
+        content: bytes,
+        *,
+        content_type: str,
+        content_disposition: str,
+        params: Params | None = None,
+    ) -> Any:
+        """POST a raw file body, e.g. to ``/media``. Extra fields go in ``params``.
+
+        Uses ``upload_timeout`` instead of the normal timeout: WordPress generates image
+        sizes before it answers, which can take a while for large images.
+        """
+        data, _ = await self._request_json(
+            "POST",
+            path,
+            params=params,
+            content=content,
+            headers={"Content-Type": content_type, "Content-Disposition": content_disposition},
+            request_timeout=self.upload_timeout,
+        )
         return data
