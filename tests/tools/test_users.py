@@ -4,9 +4,9 @@ import httpx
 import pytest
 import respx
 from mcp import Client
-from mcp_types import CallToolResult, TextContent
 
 from tests.conftest import API_URL, Server
+from tests.helpers import error_text, list_tools_by_name
 from tests.payloads import wp_user_me
 
 ME = f"{API_URL}/users/me"
@@ -14,19 +14,12 @@ ME = f"{API_URL}/users/me"
 ME_FIELDS = "id,username,name,email,slug,link,description,roles,locale,registered_date,capabilities"
 
 
-def _error_text(result: CallToolResult) -> str:
-    assert result.is_error
-    content = result.content[0]
-    assert isinstance(content, TextContent)
-    return content.text
-
-
 # --- registration and schema -------------------------------------------------
 
 
 async def test_get_current_user_is_registered_read_only_without_params(server: Server) -> None:
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
 
         tool = tools["get_current_user"]
         assert tool.input_schema.get("properties", {}) == {}
@@ -137,7 +130,7 @@ async def test_get_current_user_maps_errors(
 
         result = await mcp_client.call_tool("get_current_user", {})
 
-        assert _error_text(result).endswith(expected)
+        assert error_text(result).endswith(expected)
 
 
 @respx.mock
@@ -147,7 +140,7 @@ async def test_get_current_user_reports_connection_failure(server: Server) -> No
 
         result = await mcp_client.call_tool("get_current_user", {})
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "Could not reach your WordPress site: check WP_URL and that the site is up."
         )
 
@@ -161,6 +154,6 @@ async def test_get_current_user_reports_missing_field(server: Server) -> None:
 
         result = await mcp_client.call_tool("get_current_user", {})
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "Unexpected response from WordPress: users/me has no 'email' field."
         )

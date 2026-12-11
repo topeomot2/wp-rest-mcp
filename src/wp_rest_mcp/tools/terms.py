@@ -43,12 +43,8 @@ class Taxonomy(Generic[TermT]):
             self.rest_base,
             params={**filters, "page": page, "per_page": per_page, "_fields": self._fields},
         )
-        return self.page_type(
-            items=[self.convert(item) for item in result.items],
-            page=page,
-            per_page=per_page,
-            total=result.total,
-            total_pages=result.total_pages,
+        return self.page_type.from_page(
+            result, [self.convert(item) for item in result.items], page=page, per_page=per_page
         )
 
     async def get(self, client: WordPressClient, id: int) -> TermT:

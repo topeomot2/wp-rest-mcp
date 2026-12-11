@@ -27,7 +27,7 @@ src/wp_rest_mcp/
   text.py          # html_to_text() for rendered titles, excerpts and content
   uploads.py       # read_upload() checks a local file (type, hidden, folders, size); content_disposition()
   models/          # one module per resource: compact pydantic results + from-WP converters
-    common.py      # Paginated[T] + shared converters (rendered_text, content_text, deleted_fields)
+    common.py      # Paginated[T].from_page + shared converters (rendered_text, content_text, ...)
     terms.py       # Term + converters shared by categories and tags (tags use Term as is)
     posts.py
     pages.py
@@ -49,6 +49,7 @@ src/wp_rest_mcp/
   py.typed
 tests/             # mirrors src/: test_client.py, test_text.py, tools/test_pages.py, ...
   conftest.py      # settings and server fixtures (open with `async with Client(server)` in the test)
+  helpers.py       # error_text, request_body, list_tools_by_name for tool tests
   payloads.py      # realistic WordPress JSON builders, e.g. wp_post(**overrides), wp_page(**overrides), wp_media(**overrides)
 scripts/setup-wordpress.sh   # installs + seeds the local Docker site, writes .env
 docker-compose.yml # local WordPress + MariaDB + wpcli (profile "tools")
@@ -56,7 +57,7 @@ Makefile           # make wp-* targets
 .pre-commit-config.yaml  # prek hooks: ruff + pyright via uv run
 ```
 
-Adding a resource (e.g. categories): add `models/categories.py` and `tools/categories.py` with `register(server)`, call it from `tools/register_all()`, and add `tests/tools/test_categories.py`, and add the new tool names to `tests/test_smoke.py`. Reuse the converters in `models/common.py` rather than copying them. A new taxonomy (terms with no trash) defines a `Taxonomy` from `tools/terms.py` and keeps only the tool signatures and descriptions in its own module. Tools never use `httpx` directly; they call `get_client(ctx)` and convert results with the model helpers.
+Adding a resource (e.g. categories): add `models/categories.py` and `tools/categories.py` with `register(server)`, call it from `tools/register_all()`, and add `tests/tools/test_categories.py`, and add the new tool names to `tests/test_smoke.py`. Reuse the converters in `models/common.py` rather than copying them, and build list results with `Paginated[X].from_page(result, items, page=..., per_page=...)`. Tool tests import `error_text`, `request_body` and `list_tools_by_name` from `tests/helpers.py` instead of redefining them. A new taxonomy (terms with no trash) defines a `Taxonomy` from `tools/terms.py` and keeps only the tool signatures and descriptions in its own module. Tools never use `httpx` directly; they call `get_client(ctx)` and convert results with the model helpers.
 
 ## Commands
 

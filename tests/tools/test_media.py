@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 from typing import Any
 
@@ -6,9 +5,9 @@ import httpx
 import pytest
 import respx
 from mcp import Client
-from mcp_types import CallToolResult, TextContent
 
 from tests.conftest import API_URL, Server
+from tests.helpers import error_text, list_tools_by_name, request_body
 from tests.payloads import wp_media, wp_pdf
 from wp_rest_mcp.server import create_server
 from wp_rest_mcp.settings import Settings
@@ -54,18 +53,6 @@ MEDIA_30_RESULT: dict[str, Any] = {
 }
 
 
-def _error_text(result: CallToolResult) -> str:
-    assert result.is_error
-    content = result.content[0]
-    assert isinstance(content, TextContent)
-    return content.text
-
-
-def _body(route: respx.Route) -> dict[str, Any]:
-    body: dict[str, Any] = json.loads(route.calls.last.request.content)
-    return body
-
-
 @pytest.fixture
 def png_file(tmp_path: Path) -> Path:
     path = tmp_path / "sunset.png"
@@ -78,7 +65,7 @@ def png_file(tmp_path: Path) -> Path:
 
 async def test_media_tools_are_registered_with_expected_params(server: Server) -> None:
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
 
         assert set(tools["list_media"].input_schema["properties"]) == {
             "search",
@@ -137,7 +124,7 @@ async def test_media_tools_have_safety_annotations(
     idempotent: bool | None,
 ) -> None:
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
 
         annotations = tools[name].annotations
         assert annotations is not None
@@ -148,7 +135,7 @@ async def test_media_tools_have_safety_annotations(
 
 async def test_delete_media_description_says_it_is_permanent(server: Server) -> None:
     async with Client(server) as mcp_client:
-        tools = {tool.name: tool for tool in (await mcp_client.list_tools()).tools}
+        tools = await list_tools_by_name(mcp_client)
         description = tools["delete_media"].description or ""
         assert "permanently" in description
         assert "no trash" in description
@@ -362,7 +349,7 @@ async def test_upload_media_refuses_bad_files_without_a_request(
 
         result = await mcp_client.call_tool("upload_media", {"file_path": str(path)})
 
-        assert message in _error_text(result)
+        assert message in error_text(result)
         assert not route.called
 
 
@@ -375,7 +362,7 @@ async def test_upload_media_refuses_missing_file(server: Server, tmp_path: Path)
             "upload_media", {"file_path": str(tmp_path / "gone.png")}
         )
 
-        assert "File not found" in _error_text(result)
+        assert "File not found" in error_text(result)
         assert not route.called
 
 
@@ -396,8 +383,8 @@ async def test_upload_media_uses_size_and_folder_settings(
         too_big = await mcp_client.call_tool("upload_media", {"file_path": str(big)})
         elsewhere = await mcp_client.call_tool("upload_media", {"file_path": str(outside)})
 
-        assert "WP_MAX_UPLOAD_MB" in _error_text(too_big)
-        assert "WP_UPLOAD_DIRS" in _error_text(elsewhere)
+        assert "WP_MAX_UPLOAD_MB" in error_text(too_big)
+        assert "WP_UPLOAD_DIRS" in error_text(elsewhere)
         assert not route.called
 
 
@@ -422,7 +409,7 @@ async def test_upload_media_timeout_warns_against_blind_retry(
 
         result = await mcp_client.call_tool("upload_media", {"file_path": str(png_file)})
 
-        text = _error_text(result)
+        text = error_text(result)
         assert "timed out after 300s" in text
         assert "check list_media" in text
 
@@ -447,7 +434,7 @@ async def test_upload_media_reports_file_too_large_for_site(server: Server, png_
 
         result = await mcp_client.call_tool("upload_media", {"file_path": str(png_file)})
 
-        assert "larger than your WordPress site accepts" in _error_text(result)
+        assert "larger than your WordPress site accepts" in error_text(result)
 
 
 @respx.mock
@@ -464,7 +451,7 @@ async def test_upload_media_reports_wordpress_upload_error(server: Server, png_f
 
         result = await mcp_client.call_tool("upload_media", {"file_path": str(png_file)})
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "WordPress returned HTTP 500: Sorry, you are not allowed to upload this file type."
         )
 
@@ -481,7 +468,7 @@ async def test_update_media_sends_only_given_fields(server: Server) -> None:
             "update_media", {"id": 30, "alt_text": "New alt", "post": 0}
         )
 
-        assert _body(route) == {"alt_text": "New alt", "post": 0}
+        assert request_body(route) == {"alt_text": "New alt", "post": 0}
         assert result.structured_content is not None
         assert result.structured_content["alt_text"] == "New alt"
 
@@ -493,7 +480,7 @@ async def test_update_media_needs_a_field(server: Server) -> None:
 
         result = await mcp_client.call_tool("update_media", {"id": 30})
 
-        assert _error_text(result).endswith("Nothing to update: pass at least one field to change.")
+        assert error_text(result).endswith("Nothing to update: pass at least one field to change.")
         assert not route.called
 
 
@@ -507,7 +494,7 @@ async def test_delete_media_without_force_deletes_nothing(server: Server) -> Non
 
         result = await mcp_client.call_tool("delete_media", {"id": 30})
 
-        assert "force=true" in _error_text(result)
+        assert "force=true" in error_text(result)
         assert not route.called
 
 
@@ -549,7 +536,7 @@ async def test_media_tools_report_auth_failure(
 
         result = await mcp_client.call_tool(tool, arguments)
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "Authentication failed: check WP_USERNAME and WP_APP_PASSWORD."
         )
 
@@ -563,7 +550,7 @@ async def test_upload_media_reports_auth_failure(server: Server, png_file: Path)
 
         result = await mcp_client.call_tool("upload_media", {"file_path": str(png_file)})
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "Authentication failed: check WP_USERNAME and WP_APP_PASSWORD."
         )
 
@@ -592,7 +579,7 @@ async def test_media_tools_report_missing_media(
 
         result = await mcp_client.call_tool(tool, arguments)
 
-        assert _error_text(result).endswith("Not found: Invalid post ID.")
+        assert error_text(result).endswith("Not found: Invalid post ID.")
 
 
 @respx.mock
@@ -602,6 +589,6 @@ async def test_media_tools_report_connection_failure(server: Server) -> None:
 
         result = await mcp_client.call_tool("list_media", {})
 
-        assert _error_text(result).endswith(
+        assert error_text(result).endswith(
             "Could not reach your WordPress site: check WP_URL and that the site is up."
         )
