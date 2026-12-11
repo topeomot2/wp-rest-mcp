@@ -129,5 +129,6 @@ A change is done when:
 Git:
 
 - **Do not commit, push or open PRs unless the user asks.**
+- PR descriptions follow `.github/pull_request_template.md` (Summary, Testing). No "Requested by" lines, project-thread links or "Generated with/by Claude Code" footers.
 - Commit messages: short imperative subject (≤ 72 chars, e.g. "Add posts tools"), blank line, then a body explaining why when useful.
 - Never commit `.env`, `dist/`, `.venv/` or caches.
