@@ -14,7 +14,7 @@ Status: alpha. Tool names and inputs may still change before 1.0.
 
 ## Requirements
 
-- **uv**, to run the server with `uvx` ([install uv](https://docs.astral.sh/uv/getting-started/installation/)). uv fetches Python 3.11 or newer for you if you don't have it. `pipx` or `pip` work too (see [Quick start](https://github.com/topeomot2/wp-rest-mcp#quick-start)).
+- **uv**, to run the server with `uvx` ([install uv](https://docs.astral.sh/uv/getting-started/installation/)). uv fetches Python 3.11 or newer for you if you don't have it. `uvx` must be on the `PATH` your MCP client sees: desktop apps may not read your shell profile (see [Troubleshooting](https://github.com/topeomot2/wp-rest-mcp#troubleshooting)). `pipx` or `pip` work too (see [Quick start](https://github.com/topeomot2/wp-rest-mcp#quick-start)).
 - **A WordPress site, version 5.6 or newer**, with the REST API reachable at `https://your-site/wp-json/`. Self-hosted WordPress and WordPress.com plans that allow plugins both work, as long as Application Passwords are not turned off by a security plugin or host.
 - **HTTPS.** WordPress only accepts Application Passwords over HTTPS, except on sites set up as local development sites.
 - **A WordPress user** for the server to act as, and an **Application Password** for that user. This is a separate password WordPress generates for apps, not the user's login password.
@@ -48,7 +48,7 @@ Status: alpha. Tool names and inputs may still change before 1.0.
    uvx wp-rest-mcp --version
    ```
 
-5. Add the server to your client using [Client configuration](https://github.com/topeomot2/wp-rest-mcp#client-configuration), restart the client, and ask the assistant: *"Who am I signed in as on WordPress?"* It should call `get_current_user` and answer with your username and roles.
+5. Add the server to your client using [Client configuration](https://github.com/topeomot2/wp-rest-mcp#client-configuration), restart the client, and ask the assistant: *"Who am I signed in as on WordPress?"* It should call `get_current_user` and answer with your username and roles. Then ask: *"List the five latest posts on my WordPress site."* It should call `list_posts` and list them.
 
 Other ways to run it: `pipx run wp-rest-mcp`, or `pip install wp-rest-mcp` and then `wp-rest-mcp`. `uvx` reuses the version it has cached, so use `uvx wp-rest-mcp@latest` to upgrade, or `uvx wp-rest-mcp@0.1.0` to pin a version.
 
@@ -66,7 +66,7 @@ Every client starts the server with `uvx wp-rest-mcp` and passes these settings 
 | `WP_MAX_UPLOAD_MB`  | No       | Largest file `upload_media` will send, in MB (default `50`). The site's own upload limit still applies. |
 | `WP_UPLOAD_DIRS`    | No       | Folders `upload_media` may read from, separated like `PATH` (`:` on macOS and Linux, `;` on Windows). Unset allows any folder. |
 
-The examples below name the server `wordpress`. Replace the example values with your own.
+Each client's section below gives the config file location and format: JSON for Claude Desktop, Cursor and VS Code, a TOML file or a CLI command for Codex, and a CLI command for Claude Code. The examples name the server `wordpress`. Replace the example values with your own.
 
 ### Claude Desktop
 
@@ -176,11 +176,11 @@ Check it with `codex mcp list`, or `/mcp` inside Codex.
 | ------------- | ------------ |
 | `list_posts`  | List posts with search and filters (status, categories, tags, author, date range), sorting and pagination (`page`, `per_page` up to 100). Returns compact summaries plus `total` and `total_pages`. |
 | `get_post`    | Get one post by id. `content_format="text"` (default) returns plain text; `"raw"` returns the stored block markup for editing. |
-| `save_post`   | Create a post, or update one when `id` is given. Only the fields you pass are sent. |
+| `save_post`   | Create a post, or update one when `id` is given. Only the fields you pass are sent. New posts are drafts unless you pass `status="publish"`; use `status="future"` with a `date` to schedule. |
 | `delete_post` | Move a post to the trash. Pass `force=true` to delete it permanently. |
 | `list_pages`  | List pages with search and filters (status, `parent` for the page hierarchy with `0` for top-level pages, author, date range), sorting (including `menu_order`) and pagination. Returns compact summaries plus `total` and `total_pages`. |
 | `get_page`    | Get one page by id, with its template and parent. `content_format` works as in `get_post`. |
-| `save_page`   | Create a page, or update one when `id` is given. Supports `excerpt`, `parent`, `menu_order` and `template`. Only the fields you pass are sent. |
+| `save_page`   | Create a page, or update one when `id` is given. Supports `excerpt`, `parent`, `menu_order` and `template`. Only the fields you pass are sent. New pages are drafts unless you pass `status="publish"`; use `status="future"` with a `date` to schedule. |
 | `delete_page` | Move a page to the trash. Pass `force=true` to delete it permanently; child pages move up to its parent. |
 | `list_media`  | List the media library with search and filters (`media_type`, `mime_type`, `parent` post with `0` for unattached, author, date range), sorting and pagination. Returns compact summaries (with `source_url`, and width and height for images) plus `total` and `total_pages`. |
 | `get_media`   | Get one media item by id, with caption, description, file size and every generated image size. |
