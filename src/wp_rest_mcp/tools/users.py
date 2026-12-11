@@ -4,6 +4,7 @@ from typing import Any
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 
 from wp_rest_mcp.context import AppContext, get_client
@@ -25,4 +26,9 @@ def register(server: MCPServer[AppContext]) -> None:
         data = await get_client(ctx).get(
             "/users/me", params={"context": "edit", "_fields": ",".join(ME_FIELDS)}
         )
-        return current_user_from_wp(data)
+        try:
+            return current_user_from_wp(data)
+        except KeyError as exc:
+            raise ToolError(
+                f"Unexpected response from WordPress: users/me has no {exc.args[0]!r} field."
+            ) from exc

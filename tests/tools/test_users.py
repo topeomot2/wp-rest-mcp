@@ -1,5 +1,6 @@
 from typing import Any
 
+import httpx
 import pytest
 import respx
 from mcp import Client
@@ -137,3 +138,29 @@ async def test_get_current_user_maps_errors(
         result = await mcp_client.call_tool("get_current_user", {})
 
         assert _error_text(result).endswith(expected)
+
+
+@respx.mock
+async def test_get_current_user_reports_connection_failure(server: Server) -> None:
+    async with Client(server) as mcp_client:
+        respx.get(ME).mock(side_effect=httpx.ConnectError("refused"))
+
+        result = await mcp_client.call_tool("get_current_user", {})
+
+        assert _error_text(result).endswith(
+            "Could not reach your WordPress site: check WP_URL and that the site is up."
+        )
+
+
+@respx.mock
+async def test_get_current_user_reports_missing_field(server: Server) -> None:
+    async with Client(server) as mcp_client:
+        payload = wp_user_me()
+        del payload["email"]
+        respx.get(ME).respond(200, json=payload)
+
+        result = await mcp_client.call_tool("get_current_user", {})
+
+        assert _error_text(result).endswith(
+            "Unexpected response from WordPress: users/me has no 'email' field."
+        )

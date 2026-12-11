@@ -57,17 +57,18 @@ class CurrentUser(BaseModel):
 
 
 def current_user_from_wp(data: dict[str, Any]) -> CurrentUser:
-    granted: dict[str, Any] = data.get("capabilities") or {}
+    """Convert a users/me response. Raises KeyError naming a missing field."""
+    granted: dict[str, Any] = data["capabilities"] or {}
     return CurrentUser(
         id=data["id"],
-        username=data.get("username", ""),
-        name=data.get("name", ""),
-        email=data.get("email", ""),
-        slug=data.get("slug", ""),
-        link=data.get("link", ""),
-        description=html_to_text(str(data.get("description", ""))),
-        roles=data.get("roles", []),
-        locale=data.get("locale", ""),
-        registered_date=data.get("registered_date", ""),
+        username=data["username"],
+        name=data["name"],
+        email=data["email"],
+        slug=data["slug"],
+        link=data["link"],
+        description=html_to_text(str(data["description"])),
+        roles=data["roles"],
+        locale=data["locale"],
+        registered_date=data["registered_date"],
         capabilities=[cap for cap in CAPABILITIES if granted.get(cap) is True],
     )
